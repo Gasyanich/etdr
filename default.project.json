@@ -29,6 +29,7 @@
       }
     },
     "ReplicatedStorage": {
+      "Models": { "$path": "assets/Models" },
       "Shared": { "$path": "src/shared" }
     },
     "ServerScriptService": {

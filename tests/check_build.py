@@ -21,6 +21,12 @@ assert players.findtext("Properties/bool[@name='CharacterAutoLoads']") == "false
 for path, kind in [
     ("ServerScriptService/Server/Main", "Script"),
     ("StarterPlayer/StarterPlayerScripts/Client/Main", "LocalScript"),
+    ("StarterPlayer/StarterPlayerScripts/Client/Hud", "ModuleScript"),
+    ("StarterPlayer/StarterPlayerScripts/Client/MapCamera", "ModuleScript"),
+    ("StarterPlayer/StarterPlayerScripts/Client/Preview", "ModuleScript"),
+    ("StarterPlayer/StarterPlayerScripts/Client/World", "ModuleScript"),
+    ("ReplicatedStorage/Shared/Controls", "ModuleScript"),
+    ("ReplicatedStorage/Shared/Gestures", "ModuleScript"),
     ("ReplicatedStorage/Shared/Contracts", "ModuleScript"),
     ("ReplicatedStorage/Shared/Clock", "ModuleScript"),
     ("ReplicatedStorage/Shared/GreenValley", "ModuleScript"),
@@ -39,7 +45,12 @@ for path, kind in [
     script = item(path, kind)
     assert script.findtext("Properties/string[@name='Source']", "").startswith("--!strict"), path
     assert script.findtext("Properties/bool[@name='Disabled']") != "true", path
-assert not any(n.text in {"tests", "Tests", "foundation", "waves", "greenValley", "economy", "reactions", "combat", "match"} for n in root.findall(".//string[@name='Name']"))
+assert not any(n.text in {"tests", "Tests", "foundation", "waves", "greenValley", "economy", "reactions", "combat", "match", "controls"} for n in root.findall(".//string[@name='Name']"))
+
+for kind in ["Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier", "Goblin", "Rider", "Ogre", "Troll"]:
+    model = item(f"ReplicatedStorage/Models/{kind}", "Model")
+    pivot = item(f"ReplicatedStorage/Models/{kind}/Root", "Part")
+    assert model.findtext("Properties/Ref[@name='PrimaryPart']") == pivot.get("referent"), kind
 
 valley = item("Workspace/Maps/GreenValley", "Model")
 item("ServerStorage/Maps/ReactionLab", "Model")
