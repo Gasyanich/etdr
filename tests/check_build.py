@@ -23,9 +23,31 @@ for path, kind in [
     ("StarterPlayer/StarterPlayerScripts/Client/Main", "LocalScript"),
     ("ReplicatedStorage/Shared/Contracts", "ModuleScript"),
     ("ReplicatedStorage/Shared/Clock", "ModuleScript"),
+    ("ReplicatedStorage/Shared/GreenValley", "ModuleScript"),
 ]:
     script = item(path, kind)
     assert script.findtext("Properties/string[@name='Source']", "").startswith("--!strict"), path
     assert script.findtext("Properties/bool[@name='Disabled']") != "true", path
 assert not any(n.text in {"tests", "Tests", "foundation"} for n in root.findall(".//string[@name='Name']"))
+
+valley = item("Workspace/Maps/GreenValley", "Model")
+item("ServerStorage/Maps/ReactionLab", "Model")
+assert not any(n.text == "ReactionLab" for n in item("Workspace", "Workspace").findall(".//string[@name='Name']"))
+for name in ["Forest", "Rocks", "Road", "Entrance", "Gate", "Bridge", "River"]:
+    group = item(f"Workspace/Maps/GreenValley/{name}", "Model")
+    assert group.find("Item[@class='Part']") is not None, name
+for part in valley.findall(".//Item[@class='Part']"):
+    for prop in ["Anchored", "CanCollide", "CanQuery", "CanTouch"]:
+        expected = "true" if prop == "Anchored" else "false"
+        assert part.findtext(f"Properties/bool[@name='{prop}']") == expected, prop
+
+
+def centers(group, name):
+    parts = item(f"Workspace/Maps/GreenValley/{group}", "Model")
+    return {(float(p.findtext("Properties/CoordinateFrame/X")), float(p.findtext("Properties/CoordinateFrame/Z")))
+            for p in parts.findall("Item") if p.findtext("Properties/string[@name='Name']") == name}
+
+
+assert centers("Bridge", "Bearer") == {(-8, -24), (0, -24)}
+assert centers("Gate", "Seal") == {(88, 24)}
 print("rbxlx OK")

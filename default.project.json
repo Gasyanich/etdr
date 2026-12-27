@@ -7,7 +7,26 @@
       "$properties": { "CharacterAutoLoads": false }
     },
     "Workspace": {
-      "Maps": { "$path": "scene/Maps" }
+      "Maps": {
+        "$className": "Folder",
+        "GreenValley": { "$path": "scene/Maps/GreenValley.model.json" }
+      }
+    },
+    "ServerStorage": {
+      "Maps": {
+        "$className": "Folder",
+        "ReactionLab": { "$path": "scene/Maps/ReactionLab.model.json" }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 13.5,
+        "Brightness": 2.1,
+        "ExposureCompensation": -0.45,
+        "Ambient": [0.45, 0.47, 0.58],
+        "OutdoorAmbient": [0.61, 0.63, 0.68],
+        "GlobalShadows": true
+      }
     },
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared" }

@@ -1,12 +1,12 @@
 --!strict
 -- Координаты клетки начинаются с 1, координата движения вдоль пути — с 0.
-export type Cell = { x: number, y: number }
+export type Cell = { read x: number, read y: number }
 export type Map = {
-	width: number,
-	height: number,
-	cellSize: number,
-	rows: { string },
-	path: { Cell },
+	read width: number,
+	read height: number,
+	read cellSize: number,
+	read rows: { string },
+	read path: { Cell },
 }
 
 export type TowerKind = "Spring" | "Geyser" | "Crystal" | "Catapult" | "Obelisk" | "Brazier"
