@@ -30,6 +30,7 @@ export type Command = {
 }
 
 export type Event = {
+	matchId: number,
 	id: number,
 	kind: "Kill" | "Breach" | "WaveEnd" | "GateHit",
 	wave: number,

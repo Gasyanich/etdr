@@ -111,6 +111,7 @@ end
 local function emit(state: State, events: { Event }, kind: "Kill" | "Breach" | "GateHit" | "WaveEnd", enemy: Enemy?)
 	state.lastEventId += 1
 	table.insert(events, {
+		matchId = state.matchId,
 		id = state.lastEventId,
 		kind = kind,
 		wave = state.wave,
