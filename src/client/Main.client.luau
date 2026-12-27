@@ -13,7 +13,7 @@ StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
 
 local remote = Storage:WaitForChild("MatchEvent") :: RemoteEvent
 local shared = Storage:WaitForChild("Shared")
-for _, name in { "Contracts", "Clock", "GreenValley", "TowerConfig", "WaveConfig", "EconomyConfig", "Economy", "Range", "Controls", "Gestures" } do
+for _, name in { "Contracts", "Clock", "Playback", "GreenValley", "TowerConfig", "WaveConfig", "EconomyConfig", "Economy", "Range", "Controls", "Gestures" } do
 	shared:WaitForChild(name)
 end
 local models = Storage:WaitForChild("Models")
@@ -33,7 +33,7 @@ local mountCamera = require(script.Parent:WaitForChild("MapCamera"))
 local hud = mountHud(playerGui)
 local camera = mountCamera(hud.field)
 local preview = mountPreview()
-local world = mountWorld()
+local world = mountWorld(hud.field)
 local state: Controls.State? = nil
 local gesture = Gestures.new()
 local connections: { RBXScriptConnection } = {}
@@ -53,7 +53,7 @@ local function receive(snapshot: Contracts.Snapshot?, ack: Contracts.Ack?)
 	if snapshot and (not current or snapshot.matchId > current.snapshot.matchId) then
 		if current then
 			world.destroy()
-			world = mountWorld()
+			world = mountWorld(hud.field)
 		end
 		resetInput()
 		camera.reset()
