@@ -1,0 +1,65 @@
+--!strict
+-- Координаты клетки начинаются с 1, координата движения вдоль пути — с 0.
+export type Cell = { x: number, y: number }
+export type Map = {
+	width: number,
+	height: number,
+	cellSize: number,
+	rows: { string },
+	path: { Cell },
+}
+
+export type TowerKind = "Spring" | "Geyser" | "Crystal" | "Catapult" | "Obelisk" | "Brazier"
+export type EnemyKind = "Goblin" | "Rider" | "Ogre" | "Troll"
+export type Resource = "Coins"
+export type Phase = "Preparation" | "Wave" | "Break" | "Victory" | "Defeat"
+export type Tower = { id: number, kind: TowerKind, x: number, y: number, level: number, invested: number }
+
+export type Command = {
+	matchId: number,
+	requestId: number,
+	action: "Start" | "Pause" | "Speed" | "Build" | "Upgrade" | "Sell" | "Restart",
+	kind: TowerKind?,
+	x: number?,
+	y: number?,
+	towerId: number?,
+	level: number?,
+	refund: number?,
+	paused: boolean?,
+	speed: number?,
+}
+
+export type Event = {
+	id: number,
+	kind: "Kill" | "Breach" | "WaveEnd" | "GateHit",
+	wave: number,
+	enemyId: number?,
+	enemyKind: EnemyKind?,
+}
+
+export type EnemyView = {
+	id: number,
+	kind: EnemyKind,
+	distance: number,
+	hp: number,
+	maxHp: number,
+	status: ("Wet" | "Warm" | "Burning")?,
+}
+export type RoadView = { surface: "Dry" | "Water" | "Ice", steam: boolean, heated: boolean }
+
+export type Snapshot = {
+	matchId: number,
+	tick: number,
+	phase: Phase,
+	paused: boolean,
+	speed: number,
+	wave: number,
+	breakTicks: number,
+	gateHp: number,
+	coins: number,
+	towers: { Tower },
+	enemies: { EnemyView },
+	road: { RoadView },
+}
+
+return table.freeze({ currency = "Coins" :: Resource })
