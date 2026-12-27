@@ -1,0 +1,13 @@
+# macOS and local IDE state
+.DS_Store
+.idea/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Roblox Studio locks and generated builds
+*.rbxl.lock
+*.rbxlx.lock
+/build/

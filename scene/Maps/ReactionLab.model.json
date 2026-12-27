@@ -1,0 +1,49 @@
+{
+  "ClassName": "Model",
+  "Children": [
+    {
+      "Name": "Ground",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "Size": [80, 2, 48],
+        "CFrame": [0, -1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": [0.34, 0.72, 0.43],
+        "Material": "SmoothPlastic"
+      }
+    },
+    {
+      "Name": "Road",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "Size": [64, 0.2, 8],
+        "CFrame": [0, 0.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": [0.95, 0.78, 0.52],
+        "Material": "SmoothPlastic"
+      }
+    },
+    {
+      "Name": "Entrance",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "Size": [4, 0.2, 8],
+        "CFrame": [-34, 0.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": [0.95, 0.38, 0.29],
+        "Material": "SmoothPlastic"
+      }
+    },
+    {
+      "Name": "Exit",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "Size": [4, 0.2, 8],
+        "CFrame": [34, 0.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": [0.24, 0.56, 0.91],
+        "Material": "SmoothPlastic"
+      }
+    }
+  ]
+}
