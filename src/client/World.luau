@@ -51,10 +51,7 @@ local function mount(field: Frame)
 		local keep: {[number]: boolean} = {}
 		for _, tower in snapshot.towers do
 			if not towers[tower.id] then
-				local x, z = Map.toWorld(tower.x, tower.y)
-				local angle = if tower.kind == "Catapult" then math.rad(70) else 0
-				local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, angle, 0)
-				towers[tower.id] = Art.clone(folder, tower.kind, "Tower" .. tower.id, cf)
+				towers[tower.id] = Art.tower(folder, tower.kind, "Tower" .. tower.id, tower)
 			end
 			Art.level(towers[tower.id], tower)
 			keep[tower.id] = true

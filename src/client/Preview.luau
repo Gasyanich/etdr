@@ -5,6 +5,7 @@ local Map = require(Shared.GreenValley)
 local Catalog = require(Shared.TowerConfig)
 local Range = require(Shared.Range)
 local Controls = require(Shared.Controls)
+local Art = require(script.Parent:WaitForChild("WorldArt"))
 
 local function mount()
 	local folder = Instance.new("Folder")
@@ -67,15 +68,12 @@ local function mount()
 			end
 		end
 		if not tower then
-			local ghost = (Storage.Models[kind] :: Model):Clone()
-			ghost.Name = "Ghost"
+			local ghost = Art.tower(folder, kind, "Ghost", cell)
 			for _, part in ghost:GetDescendants() do
 				if part:IsA("BasePart") then
 					part.LocalTransparencyModifier = 0.52
 				end
 			end
-			ghost:PivotTo(center)
-			ghost.Parent = folder
 		end
 	end
 	return { render = render, destroy = function() folder:Destroy() end }

@@ -18,6 +18,7 @@ def item(path, expected_class):
 
 players = item("Players", "Players")
 assert players.findtext("Properties/bool[@name='CharacterAutoLoads']") == "false"
+expected_scripts = set()
 for path, kind in [
     ("ServerScriptService/Server/Main", "Script"),
     ("StarterPlayer/StarterPlayerScripts/Client/Main", "LocalScript"),
@@ -48,9 +49,14 @@ for path, kind in [
     ("ReplicatedStorage/Shared/Match", "ModuleScript"),
 ]:
     script = item(path, kind)
+    expected_scripts.add(script)
     assert script.findtext("Properties/string[@name='Source']", "").startswith("--!strict"), path
     assert script.findtext("Properties/bool[@name='Disabled']") != "true", path
-assert not any(n.text in {"tests", "Tests", "foundation", "waves", "greenValley", "economy", "reactions", "combat", "match", "controls"} for n in root.findall(".//string[@name='Name']"))
+
+# В том числе внутри импортированных моделей. Имена тестов могут быть любыми.
+for node in root.iter("Item"):
+    if node.get("class") in {"Script", "LocalScript", "ModuleScript"}:
+        assert node in expected_scripts, ("Unexpected script", node.findtext("Properties/string[@name='Name']"))
 
 for kind in ["Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier", "Goblin", "Rider", "Ogre", "Troll"]:
     model = item(f"ReplicatedStorage/Models/{kind}", "Model")

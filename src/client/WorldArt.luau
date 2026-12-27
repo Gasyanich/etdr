@@ -40,6 +40,12 @@ function Art.clone(parent: Instance, kind: string, name: string, cf: CFrame): Mo
 	return clone
 end
 
+function Art.tower(parent: Instance, kind: Contracts.TowerKind, name: string, cell: Contracts.Cell): Model
+	local x, z = Map.toWorld(cell.x, cell.y)
+	local angle = if kind == "Catapult" then math.rad(70) else 0
+	return Art.clone(parent, kind, name, CFrame.new(x, 0, z) * CFrame.Angles(0, angle, 0))
+end
+
 function Art.level(model: Model, tower: Contracts.Tower)
 	local level = tower.level
 	if model:GetAttribute("Level") == level then
