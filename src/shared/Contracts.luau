@@ -48,8 +48,23 @@ export type EnemyView = {
 }
 export type RoadView = { surface: "Dry" | "Water" | "Ice", steam: boolean, heated: boolean }
 
+export type Attack = "Geyser" | "Obelisk" | "Catapult" | "Shard"
+export type Effect = {
+	tick: number,
+	kind: "Shot" | "Hit",
+	attack: Attack,
+	towerId: number,
+	level: number,
+	enemyId: number,
+	distance: number,
+	landsAt: number?,
+	damage: number?,
+}
+export type Ack = { matchId: number, requestId: number, result: string }
+
 export type Snapshot = {
 	matchId: number,
+	lastRequestId: number,
 	tick: number,
 	phase: Phase,
 	paused: boolean,
@@ -61,6 +76,9 @@ export type Snapshot = {
 	towers: { Tower },
 	enemies: { EnemyView },
 	road: { RoadView },
+	flights: { Effect },
+	effects: { Effect },
+	events: { Event },
 }
 
 return table.freeze({ currency = "Coins" :: Resource })

@@ -1,11 +1,12 @@
 --!strict
 local Config = require("./ReactionConfig")
+local Contracts = require("./Contracts")
 local Road = require("./Road")
 local TowerConfig = require("./TowerConfig")
 local Waves = require("./Waves")
 
 type Enemy = Waves.Enemy
-export type Attack = "Geyser" | "Obelisk" | "Catapult" | "Shard"
+export type Attack = Contracts.Attack
 local Status = {}
 
 local function wet(enemy: Enemy, tick: number)
