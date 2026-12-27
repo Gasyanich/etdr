@@ -24,11 +24,13 @@ for path, kind in [
     ("ReplicatedStorage/Shared/Contracts", "ModuleScript"),
     ("ReplicatedStorage/Shared/Clock", "ModuleScript"),
     ("ReplicatedStorage/Shared/GreenValley", "ModuleScript"),
+    ("ReplicatedStorage/Shared/WaveConfig", "ModuleScript"),
+    ("ReplicatedStorage/Shared/Waves", "ModuleScript"),
 ]:
     script = item(path, kind)
     assert script.findtext("Properties/string[@name='Source']", "").startswith("--!strict"), path
     assert script.findtext("Properties/bool[@name='Disabled']") != "true", path
-assert not any(n.text in {"tests", "Tests", "foundation"} for n in root.findall(".//string[@name='Name']"))
+assert not any(n.text in {"tests", "Tests", "foundation", "waves", "greenValley"} for n in root.findall(".//string[@name='Name']"))
 
 valley = item("Workspace/Maps/GreenValley", "Model")
 item("ServerStorage/Maps/ReactionLab", "Model")
