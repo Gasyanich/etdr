@@ -33,6 +33,13 @@
 
 [TowerConfig](../../src/shared/TowerConfig.luau) содержит `order`, `names[kind]` и `levels[kind][level]`. Цены и описания каждого шага в `price` и `description`. Для полей брать `radius`, у Источника и Жаровни — добавку к длительности `bonusTicks`, у Кристалла — множитель обычной скорости на льду `slowScale`. У атак — `damage`, `intervalTicks`, `flightTicks`. Гейзер действует на всех в круге. У Обелиска `targets` — максимум разных целей за залп. У глыбы `wetMultiplier` — полный множитель по мокрой цели, `splashRadius` и `splashDamage` — [осколки](../../specs/tower-upgrades.md). Время в шагах Clock. Для [Range](../../src/shared/Range.luau) передавать `(x, y, radius, targetX, targetY)` в клетках. `touchesCell` для участка дороги, `contains` для точки цели.
 
+## Дорога и статусы
+
+1. Создать `road = Road.new(GreenValley.path)` заново для каждой попытки. После каждой успешной команды расстановки вызвать `Road.refresh(road, economy.towers, waves.tick)` даже до старта и на паузе. Для снимка взять `Road.snapshot(road)`. В него не входят внутренние поля и сроки. Путь задаётся последовательностью соседних клеток без развилок.
+2. В начале каждого вызова боя, включая перерыв, выполнить `Road.advance(road, waves.tick)`. Затем на каждого живого врага `Status.contact(enemy, Road.atDistance(road, enemy.distance), waves.tick)`. Хранить один и тот же объект врага до его удаления симуляцией. В снимок врага копировать только поля `EnemyView`.
+3. Применить попадания в порядке возрастания номера стреляющей башни, пропуская погибшие цели. Вызов `Status.hit(enemy, attack, level, waves.tick)` меняет здоровье и статус и возвращает фактически снятое здоровье. В `attack` передать `"Obelisk"`, `"Geyser"`, `"Catapult"` или `"Shard"` для осколка. В `level` передать строку `TowerConfig.levels[kind][level]` на момент выстрела, для осколка — ту же, что для глыбы. Сам расчёт не ищет цели и не управляет временем выстрела.
+4. В конце каждого вызова боя вызвать `Status.finish(enemy, waves.tick)` для урона от горения. Возвращает фактически снятое здоровье. Пауза останавливает все три фазы обработки врага. [Порядок реакций и временные параметры](../../specs/elements.md) проверяются в `tests/reactions.luau`.
+
 ## Локальная проверка
 
 Нужны Rojo из rokit.toml, Python 3 и утилиты `luau`, `luau-analyze`, `luau-compile` из [Luau 0.751](https://github.com/luau-lang/luau/releases/tag/0.751) в PATH или `build/tools/`. На macOS можно установить их локально из корня проекта.

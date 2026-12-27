@@ -8,6 +8,10 @@ type Event = Contracts.Event
 export type Enemy = Contracts.EnemyView & {
 	speedScale: number,
 	nextHit: number?,
+	statusUntil: number?,
+	nextBurn: number?,
+	wasHeated: boolean?,
+	waterBonus: number?,
 }
 export type State = {
 	matchId: number,
