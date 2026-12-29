@@ -6,9 +6,9 @@ type Kind = Contracts.EnemyKind
 type Stats = { hp: number, speed: number, gateDamage: number }
 local enemies: { [Kind]: Stats } = {
 	Goblin = { hp = 40, speed = 1.5, gateDamage = 10 },
-	Rider = { hp = 35, speed = 3, gateDamage = 10 },
-	Ogre = { hp = 160, speed = 1, gateDamage = 25 },
-	Troll = { hp = 600, speed = 0.9, gateDamage = 15 },
+	Rider = { hp = 72, speed = 3, gateDamage = 10 },
+	Ogre = { hp = 320, speed = 1, gateDamage = 25 },
+	Troll = { hp = 1235, speed = 0.9, gateDamage = 15 },
 }
 
 -- Время выхода от начала волны. В конфиге секунды, в симуляции целые шаги.

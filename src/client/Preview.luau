@@ -1,7 +1,7 @@
 --!strict
 local Storage = game:GetService("ReplicatedStorage")
 local Shared = Storage.Shared
-local Map = require(Shared.GreenValley)
+local Map = require(Shared.CrystalDepths)
 local Catalog = require(Shared.TowerConfig)
 local Range = require(Shared.Range)
 local Controls = require(Shared.Controls)

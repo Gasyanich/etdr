@@ -24,58 +24,62 @@ end
 local a = tower("Spring", 3)
 local b = tower("Spring", 9)
 local bridge = tower("Spring", 6)
-local crystal = tower("Crystal", 1)
 local brazier = tower("Brazier", 8)
 local road = Road.new(path)
 local dry = road[17]
 assert(Road.atDistance(road, 0) == road[1] and Road.atDistance(road, 0.5) == road[2])
 assert(Road.atDistance(road, 16) == dry)
 
--- Разрыв, заморозка в обоих направлениях, перестройка до начала боя.
+-- Сухой удар не запасает холод. Перестройка не замораживает новую воду.
+assert(not Road.freeze(road, 0, 0))
 Road.refresh(road, { a, b }, 0)
 assert(road[1].surface == "Water" and road[5].surface == "Water" and road[6].surface == "Dry")
-Road.refresh(road, { crystal, b, a }, 0)
+assert(Road.freeze(road, 0, 0))
 assert(road[5].surface == "Ice" and road[7].surface == "Water")
-Road.refresh(road, { crystal, b, a, bridge }, 0)
+Road.refresh(road, { b, a, bridge }, 0)
+assert(road[5].surface == "Ice" and road[6].surface == "Water")
+assert(not Road.freeze(road, 0, 1))
+assert(Road.freeze(road, 8, 1))
 for i = 1, 11 do
 	assert(road[i].surface == "Ice")
 end
 local before = Road.snapshot(road)
-Road.refresh(road, { crystal, b, a }, 0)
-assert(road[6].surface == "Dry" and road[7].surface == "Water" and before[7].surface == "Ice")
-Road.refresh(road, { crystal }, 0)
-assert(road[1].surface == "Dry")
-Road.refresh(road, { a, bridge, b, crystal }, 0)
-assert(road[11].surface == "Ice")
-Road.refresh(road, { a, bridge, b }, 0)
-assert(road[11].surface == "Water")
+Road.refresh(road, { b, a }, 1)
+assert(road[6].surface == "Dry" and road[7].surface == "Ice" and before[6].surface == "Ice")
+Road.advance(road, 2 * second)
+assert(road[1].surface == "Water" and road[7].surface == "Ice")
+Road.refresh(road, {}, 2 * second)
+assert(road[7].surface == "Dry" and not road[7].iceUntil)
 
--- На дальнем участке замерзает под мокрым. Глыба не снимает статус, осколок без бонуса.
+-- Замерзание в обе стороны. Влажность переживает лёд, повтор не продлевает его.
+road = Road.new(path)
+Road.refresh(road, { a, bridge, b }, 0)
 local enemy = target()
 Status.contact(enemy, road[11], 1)
 assert(enemy.status == "Wet" and enemy.speedScale == 1)
-Road.refresh(road, { a, bridge, b, crystal }, 1)
-for tick = 2, 1 + 3 * second do
+assert(Road.freeze(road, 5, 1) and not Road.freeze(road, 5, 1))
+assert(road[1].surface == "Ice" and road[11].surface == "Ice")
+for tick = 2, 2 * second do
 	Road.advance(road, tick)
 	Status.contact(enemy, road[11], tick)
 	assert(enemy.speedScale == 0.6 and enemy.status == "Wet")
 end
-assert(Status.hit(enemy, "Catapult", levels.Catapult[1], 61) == 30)
-assert(Status.hit(enemy, "Catapult", levels.Catapult[3], 61) == 52)
-assert(Status.hit(enemy, "Shard", levels.Catapult[3], 61) == 8)
-Status.contact(enemy, road[11], 62)
-assert(not enemy.status and enemy.speedScale == 0.6)
-assert(Status.hit(enemy, "Catapult", levels.Catapult[3], 62) == 26)
-Status.contact(enemy, dry, 63)
-assert(enemy.speedScale == 1)
+assert(Status.hit(enemy, "Catapult", levels.Catapult[1], 40) == 40)
+assert(Status.hit(enemy, "Catapult", levels.Catapult[3], 40) == 60)
+assert(Status.hit(enemy, "Shard", levels.Catapult[3], 40) == 4)
+local newcomer = target()
+Status.contact(newcomer, road[11], 40)
+assert(not newcomer.status and newcomer.speedScale == 0.6)
+Road.advance(road, 41)
+Status.contact(newcomer, road[11], 41)
+assert(newcomer.status == "Wet" and newcomer.speedScale == 1)
+Status.contact(enemy, dry, 61)
+assert(enemy.status == "Wet")
+Status.contact(enemy, dry, 62)
+assert(not enemy.status and enemy.speedScale == 1)
+assert(Status.hit(enemy, "Catapult", levels.Catapult[3], 62) == 10)
 
--- Перекрытия третьего уровня усиливают только внутри радиуса и один раз.
-Road.refresh(road, { a, bridge, b, tower("Crystal", 1, 3), tower("Crystal", 2, 3) }, 63)
 enemy = target()
-Status.contact(enemy, road[6], 64)
-assert(enemy.speedScale == 0.48 and not enemy.status)
-Status.contact(enemy, road[7], 65)
-assert(enemy.speedScale == 0.6)
 Road.refresh(road, { tower("Spring", 1, 3), tower("Spring", 2, 3), b }, 65)
 Status.contact(enemy, road[5], 66)
 assert(enemy.status == "Wet" and enemy.statusUntil == 67 + 4 * second)
@@ -90,9 +94,11 @@ assert(not enemy.status)
 
 -- Локальное таяние. Пересчёт и дубликат нагрева не пропускают жидкую фазу.
 road = Road.new(path)
-Road.refresh(road, { a, b, bridge, crystal }, 0)
-Road.refresh(road, { a, b, bridge, crystal, brazier }, 0)
-local fields = { a, b, bridge, crystal, brazier, tower("Brazier", 7) }
+Road.refresh(road, { a, b, bridge }, 0)
+assert(Road.freeze(road, 0, 0))
+Road.refresh(road, { a, b, bridge, brazier }, 0)
+assert(not Road.freeze(road, 5, 0))
+local fields = { a, b, bridge, brazier, tower("Brazier", 7) }
 for tick = 0, second - 1 do
 	Road.refresh(road, fields, tick)
 	assert(road[6].surface == "Water" and road[6].heated and not road[6].steam)
@@ -104,38 +110,37 @@ assert(enemy.status == "Wet" and enemy.speedScale == 1)
 Road.advance(road, second)
 Status.contact(enemy, road[6], second)
 assert(road[6].steam and road[6].surface == "Dry" and enemy.status == "Warm")
-assert(road[4].surface == "Ice" and road[11].surface == "Water")
+assert(road[4].surface == "Ice" and road[11].surface == "Ice")
 for tick = second, 10 * second do
 	Road.refresh(road, fields, tick)
 	assert(road[6].surface == "Dry" and road[6].steam == (tick < 3 * second))
 end
-Road.refresh(road, { a, b, bridge, crystal }, 10 * second)
-assert(road[6].surface == "Ice" and road[11].surface == "Ice")
+Road.refresh(road, { a, b, bridge }, 10 * second)
+assert(road[6].surface == "Water" and road[11].surface == "Water")
 
 -- Продажа до второго шага отменяет испарение. Повторный запуск без следов.
 local heater = tower("Brazier", 4)
-for _, retained in { { a, crystal }, { crystal, heater } } do
+for _, retained in { { a }, { heater } } do
 	road = Road.new(path)
-	Road.refresh(road, { a, crystal }, 0)
-	Road.refresh(road, { a, crystal, heater }, 0)
+	Road.refresh(road, { a }, 0)
+	assert(Road.freeze(road, 0, 0))
+	Road.refresh(road, { a, heater }, 0)
 	assert(road[3].surface == "Water")
 	Road.refresh(road, retained, 1)
 	Road.advance(road, second)
-	assert(not road[3].steam and road[3].surface == (if retained[1] == a then "Ice" else "Dry"))
+	assert(not road[3].steam and road[3].surface == (if retained[1] == a then "Water" else "Dry"))
 end
 
--- Расширение каждого поля на втором уровне, включая заморозку всей лужи при касании края.
+-- Расширение каждого поля на втором уровне.
 road = Road.new(path)
-for _, kind in { "Spring" :: Contracts.TowerKind, "Brazier" :: Contracts.TowerKind, "Crystal" :: Contracts.TowerKind } do
+for _, kind in { "Spring" :: Contracts.TowerKind, "Brazier" :: Contracts.TowerKind } do
 	local expanding = tower(kind, 4)
-	local towers = if kind == "Crystal" then { expanding, b } else { expanding }
+	local towers = { expanding }
 	Road.refresh(road, towers, 0)
-	assert(not road[7].heated and road[7].surface == (if kind == "Crystal" then "Water" else "Dry"))
+	assert(not road[7].heated and road[7].surface == "Dry")
 	expanding.level = 2
 	Road.refresh(road, towers, 0)
-	if kind == "Crystal" then
-		assert(road[7].surface == "Ice" and road[11].surface == "Ice")
-	elseif kind == "Brazier" then
+	if kind == "Brazier" then
 		assert(road[7].heated and not road[8].heated)
 	else
 		assert(road[7].surface == "Water" and road[8].surface == "Dry")
@@ -153,10 +158,13 @@ Status.contact(enemy, road[10], 1)
 assert(road[10].steam and not enemy.status and enemy.hp == 1000 and enemy.speedScale == 1)
 Road.refresh(road, { b }, 1)
 assert(road[10].steam and road[10].surface == "Water")
+assert(Road.freeze(road, 9, 1))
+assert(road[10].steam and road[10].surface == "Ice")
 Road.advance(road, 2 * second)
-assert(not road[10].steam)
+assert(not road[10].steam and road[10].surface == "Ice")
 road = Road.new(path)
-Road.refresh(road, { brazier, tower("Crystal", 10), b }, 0)
+Road.refresh(road, { brazier, b }, 0)
+assert(not Road.freeze(road, 9, 0) and Road.freeze(road, 10, 0))
 assert(road[10].surface == "Dry" and road[10].steam and road[11].surface == "Ice")
 
 -- Два входа, повторный поджог и периодический урон без сброса ближайшего удара.
@@ -174,11 +182,11 @@ assert(enemy.status == "Burning")
 for tick = 5, 85 do
 	Status.contact(enemy, road[8], tick)
 	if tick == 24 then
-		assert(Status.hit(enemy, "Obelisk", levels.Obelisk[1], tick) == 14)
+		assert(Status.hit(enemy, "Obelisk", levels.Obelisk[1], tick) == 3)
 	end
-	assert(Status.finish(enemy, tick) == (if tick % second == 4 then 4 else 0))
+	assert(Status.finish(enemy, tick) == (if tick % second == 4 then 1 else 0))
 end
-assert(not enemy.status and enemy.hp == 970)
+assert(not enemy.status and enemy.hp == 993)
 Status.contact(enemy, dry, 86)
 Status.contact(enemy, road[8], 87)
 assert(enemy.status == "Warm" and enemy.statusUntil == 167)
@@ -190,13 +198,13 @@ enemy = target()
 for tick = 1, 101 do
 	Status.contact(enemy, dry, tick)
 	if tick == 1 or tick == 25 then
-		assert(Status.hit(enemy, "Obelisk", levels.Obelisk[1], tick) == 14)
+		assert(Status.hit(enemy, "Obelisk", levels.Obelisk[1], tick) == 3)
 	end
 	local due = tick == 21 or tick == 41 or tick == 61 or tick == 81
-	assert(Status.finish(enemy, tick) == (if due then 4 else 0))
+	assert(Status.finish(enemy, tick) == (if due then 1 else 0))
 	assert(enemy.status == (if tick < 85 then "Burning" else nil))
 end
-assert(enemy.hp == 956 and not enemy.statusUntil and not enemy.nextBurn)
+assert(enemy.hp == 990 and not enemy.statusUntil and not enemy.nextBurn)
 
 -- Урон до смены статуса, обратный порядок и тушение на шаге горения.
 local function hit(e: Waves.Enemy, kind: "Obelisk" | "Geyser", tick: number): number
@@ -204,15 +212,16 @@ local function hit(e: Waves.Enemy, kind: "Obelisk" | "Geyser", tick: number): nu
 end
 enemy = target()
 Status.contact(enemy, road[8], 1)
-assert(hit(enemy, "Geyser", 1) == 8 and enemy.status == "Wet")
-assert(hit(enemy, "Obelisk", 1) == 14 and enemy.status == "Warm")
-assert(Status.hit(enemy, "Catapult", levels.Catapult[1], 1) == 20)
-assert(hit(enemy, "Obelisk", 1) == 18 and enemy.status == "Burning")
-assert(hit(enemy, "Geyser", 21) == 10 and enemy.status == "Wet")
+assert(hit(enemy, "Geyser", 1) == 1 and enemy.status == "Wet")
+assert(hit(enemy, "Obelisk", 1) == 3 and enemy.status == "Warm")
+assert(Status.hit(enemy, "Catapult", levels.Catapult[1], 1) == 8)
+assert(hit(enemy, "Obelisk", 1) == 15 and enemy.status == "Burning")
+assert(hit(enemy, "Geyser", 21) == 2 and enemy.status == "Wet")
+assert(hit(enemy, "Geyser", 21) == 3)
 assert(Status.finish(enemy, 21) == 0 and not road[8].steam)
 assert(Status.finish(enemy, 41) == 0 and enemy.nextBurn == nil)
 enemy = target()
-assert(hit(enemy, "Obelisk", 1) == 14 and enemy.status == "Burning")
+assert(hit(enemy, "Obelisk", 1) == 3 and enemy.status == "Burning")
 Road.refresh(road, { b }, 1)
 Status.contact(enemy, road[8], 21)
 assert(Status.finish(enemy, 21) == 0 and enemy.status == "Wet" and not road[8].steam)
@@ -234,8 +243,8 @@ assert(Waves.start(waves))
 Waves.advance(waves, 1 / second, combat)
 enemy = waves.enemies[1]
 assert(enemy.status == "Wet" and Waves.setPaused(waves, true))
-Road.refresh(road, { a, crystal }, waves.tick)
-Road.refresh(road, { a, crystal, tower("Brazier", 2) }, waves.tick)
+assert(Road.freeze(road, 0, waves.tick))
+Road.refresh(road, { a, tower("Brazier", 2) }, waves.tick)
 Waves.advance(waves, 30, combat)
 assert(waves.tick == 1 and enemy.status == "Wet" and enemy.statusUntil == 62)
 assert(road[1].surface == "Water" and not road[1].steam)

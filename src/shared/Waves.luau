@@ -1,7 +1,7 @@
 --!strict
 local Clock = require("./Clock")
 local Contracts = require("./Contracts")
-local GreenValley = require("./GreenValley")
+local CrystalDepths = require("./CrystalDepths")
 local Config = require("./WaveConfig")
 
 type Event = Contracts.Event
@@ -32,7 +32,7 @@ export type State = {
 export type Combat = (state: State) -> ()
 
 local Waves = {}
-local finish = #GreenValley.path - 1
+local finish = #CrystalDepths.path - 1
 
 function Waves.new(matchId: number): State
 	return {

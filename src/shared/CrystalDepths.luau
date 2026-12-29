@@ -2,21 +2,31 @@
 local Contracts = require("./Contracts")
 type Cell = Contracts.Cell
 
--- Единственный план долины для сервера, клиента и генератора модели.
+-- Общий план пещеры для сервера, клиента и генератора модели.
 local rows = table.freeze({
-	"TTTTT..^^..~~.....TTTTTTT",
-	"TTT........~~...^...TTTTT",
-	"T.........~~..........TTT",
-	".....######==####.....^TT",
-	".....#.....~~...#.......T",
-	".^...#......~~..#..^.....",
-	".....#......~~..#........",
-	"S#####.....~~...#.......T",
-	"..........~~....#........",
-	".TT..^....~~....#######B.",
-	"TTT........~~...........T",
-	"TTTTT......~~...^.....TTT",
-	"TTTTT^......~~....TTTTTTT",
+	"^^^^^^^^^^^^^^^^^^~~~~~^^^^^^^^^^^^^^^^^^",
+	"^^^^^^^^^^^^^^^^^^~~~~~^^^^^^^^^^^^^^^^^^",
+	"^^^^..............~~~~~..............^^^^",
+	"^^...############.~~~~~................^^",
+	"^^...#..........#.~~~~~................^^",
+	"^....#..........#.~~~~~.................^",
+	".....#..........#.~~~~~.###########.....^",
+	"S#####..........#.~~~~~.#.........#.....^",
+	"................#.~~~~~.#.........#.....^",
+	"^...............#.~~~~~.#.........#.....^",
+	"^...............#.~~~~~.#.........#....^^",
+	"^...#############.~~~~~.#######...#....^^",
+	"^...#.............~~~~~.......#...#....^^",
+	"^...#.............~~~~~.......#...######B",
+	"^...#.............~~~~~.......#........^^",
+	"^...#.............~~~~~.......#........^^",
+	"^...##############=====########.........^",
+	"^.................~~~~~.................^",
+	"^^................~~~~~................^^",
+	"^^^...............~~~~~...............^^^",
+	"^^^^^^^^^^^^^^^^^^~~~~~^^^^^^^^^^^^^^^^^^",
+	"^^^^^^^^^^^^^^^^^^~~~~~^^^^^^^^^^^^^^^^^^",
+	"^^^^^^^^^^^^^^^^^^~~~~~^^^^^^^^^^^^^^^^^^",
 })
 local width, height, cellSize = #rows[1], #rows, 8
 
@@ -71,7 +81,7 @@ local function tracePath(): { Cell }
 end
 
 local path = tracePath()
-local GreenValley = {
+local CrystalDepths = {
 	rows = rows,
 	width = width,
 	height = height,
@@ -81,15 +91,15 @@ local GreenValley = {
 }
 
 -- Занятость башнями определяет матч.
-function GreenValley.canBuild(x: number, y: number): boolean
+function CrystalDepths.canBuild(x: number, y: number): boolean
 	return tile(x, y) == "."
 end
 
-function GreenValley.toWorld(x: number, y: number): (number, number)
+function CrystalDepths.toWorld(x: number, y: number): (number, number)
 	return (x - (width + 1) / 2) * cellSize, (y - (height + 1) / 2) * cellSize
 end
 
-function GreenValley.fromWorld(worldX: number, worldZ: number): Cell?
+function CrystalDepths.fromWorld(worldX: number, worldZ: number): Cell?
 	local x = math.floor(worldX / cellSize + width / 2) + 1
 	local y = math.floor(worldZ / cellSize + height / 2) + 1
 	if tile(x, y) then
@@ -99,7 +109,7 @@ function GreenValley.fromWorld(worldX: number, worldZ: number): Cell?
 end
 
 -- Прогресс в клетках от входа. На концах пути не выходим за пределы массива.
-function GreenValley.atDistance(distance: number): Cell
+function CrystalDepths.atDistance(distance: number): Cell
 	local d = math.clamp(distance, 0, #path - 1)
 	local i = math.floor(d) + 1
 	local a, b = path[i], path[i + 1] or path[i]
@@ -107,4 +117,4 @@ function GreenValley.atDistance(distance: number): Cell
 	return { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y) }
 end
 
-return table.freeze(GreenValley)
+return table.freeze(CrystalDepths)

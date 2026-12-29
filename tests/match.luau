@@ -103,7 +103,7 @@ local sold = Match.snapshot(state)
 assert(#sold.flights == 0 and #sold.effects == 0 and sold.enemies[1].hp == 40)
 assert(sold.road[1].surface == "Dry" and sold.enemies[1].status == nil)
 assert(sold.tick == 7 and sold.enemies[1].distance > initial.enemies[1].distance)
-Match.advance(state, 120)
+Match.advance(state, 200)
 assert(state.waves.phase == "Defeat")
 send(state, { action = "Build", x = 1, y = 7, kind = "Spring" }, "Closed")
 send(state, { action = "Restart" })
@@ -113,25 +113,26 @@ assert(fresh.matchId == 2 and fresh.lastRequestId == 0 and fresh.phase == "Prepa
 assert(fresh.coins == 300 and fresh.tick == 0 and #fresh.enemies == 0 and #fresh.towers == 0)
 assert(#fresh.effects == 0 and #fresh.flights == 0 and #fresh.events == 0)
 
--- Две глыбы в один момент дают одну награду за погибшего гоблина.
+-- Две глыбы в один момент дают одну награду за погибшего раненого гоблина.
 local duel = Match.new(1)
 send(duel, { action = "Build", kind = "Catapult", x = 1, y = 7 })
 send(duel, { action = "Build", kind = "Catapult", x = 1, y = 9 })
 send(duel, { action = "Start" })
+duel.waves.enemies[1].hp = 16
 Match.advance(duel, 0.35)
 local result = Match.snapshot(duel)
 assert(#result.events == 1 and result.events[1].kind == "Kill" and result.coins == 68)
 assert(#result.effects == 4 and #result.flights == 0 and #Match.snapshot(duel).events == 0)
 
--- Строительство во время боя. Гейзер и два шара убивают мокрую цель.
+-- Строительство в полёте. Источник под целью успевает усилить глыбу.
 local race = Match.new(1)
-send(race, { action = "Build", kind = "Obelisk", x = 1, y = 7 })
+send(race, { action = "Build", kind = "Catapult", x = 1, y = 7 })
 send(race, { action = "Start" })
 Match.advance(race, 0.05)
-send(race, { action = "Build", kind = "Obelisk", x = 1, y = 9 })
-send(race, { action = "Build", kind = "Geyser", x = 2, y = 7 })
-Match.advance(race, 0.25)
-assert(race.economy.coins == 8)
+send(race, { action = "Build", kind = "Spring", x = 1, y = 9 })
+assert(race.combat.road[1].surface == "Water")
+Match.advance(race, 0.3)
+assert(race.economy.coins == 88 and race.combat.road[1].surface == "Ice")
 
 -- Воспроизводимая игра только командами. Решения по снимку при переходе
 -- в перерыв. Без прямой записи урона, времени, баланса или фаз.
@@ -139,13 +140,13 @@ local function play(speed: number): (Contracts.Snapshot, number)
 	local game = Match.new(1)
 	send(game, { action = "Build", kind = "Geyser", x = 5, y = 6 })
 	send(game, { action = "Build", kind = "Catapult", x = 7, y = 6 })
-	send(game, { action = "Build", kind = "Crystal", x = 7, y = 5 })
+	send(game, { action = "Upgrade", towerId = 2, level = 1 })
 	send(game, { action = "Speed", speed = speed })
 	send(game, { action = "Start" })
 	local events, effects, kills, waves = 0, 0, 0, 0
 	local boss = false
 	local previous = 0
-	for _ = 1, 2000 do
+	for _ = 1, 5000 do
 		Match.advance(game, 0.1)
 		local snap = Match.snapshot(game)
 		for _, effect in snap.effects do
@@ -167,20 +168,19 @@ local function play(speed: number): (Contracts.Snapshot, number)
 					send(game, { action = "Build", kind = "Spring", x = 5, y = 5 })
 				elseif event.wave == 2 then
 					assert(snap.coins == 148)
-					send(game, { action = "Upgrade", towerId = 1, level = 1 })
-					send(game, { action = "Upgrade", towerId = 1, level = 2 })
+					send(game, { action = "Build", kind = "Catapult", x = 8, y = 6 })
 				elseif event.wave == 3 then
-					assert(snap.coins == 128)
-					send(game, { action = "Build", kind = "Obelisk", x = 18, y = 9 })
+					assert(snap.coins == 148)
+					send(game, { action = "Build", kind = "Catapult", x = 7, y = 7 })
 				elseif event.wave == 4 then
 					assert(snap.coins == 184)
-					send(game, { action = "Build", kind = "Brazier", x = 18, y = 7 })
-					send(game, { action = "Upgrade", towerId = 2, level = 1 })
+					send(game, { action = "Build", kind = "Obelisk", x = 30, y = 15 })
+					send(game, { action = "Build", kind = "Brazier", x = 28, y = 16 })
 				end
 			end
 		end
 		if snap.phase == "Victory" then
-			assert(kills == 35 and waves == 5 and boss and snap.gateHp == 100 and snap.coins == 166)
+			assert(kills == 35 and waves == 5 and boss and snap.gateHp == 100 and snap.coins == 146)
 			assert(#snap.flights == 0 and #snap.enemies == 0)
 			send(game, { action = "Restart" })
 			local restart = Match.snapshot(game)

@@ -1,6 +1,6 @@
 --!strict
 local Contracts = require("./Contracts")
-local GreenValley = require("./GreenValley")
+local CrystalDepths = require("./CrystalDepths")
 local Config = require("./EconomyConfig")
 local Catalog = require("./TowerConfig")
 local WaveConfig = require("./WaveConfig")
@@ -48,7 +48,7 @@ function Economy.refund(tower: Tower, phase: Contracts.Phase): number
 end
 
 function Economy.placement(towers: { Tower }, x: number, y: number): Result
-	if not GreenValley.canBuild(x, y) then
+	if not CrystalDepths.canBuild(x, y) then
 		return "Blocked"
 	end
 	for _, tower in towers do

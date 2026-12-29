@@ -5,7 +5,7 @@ local Economy = require("../src/shared/Economy")
 local Catalog = require("../src/shared/TowerConfig")
 local Range = require("../src/shared/Range")
 local Waves = require("../src/shared/Waves")
-local Map = require("../src/shared/GreenValley")
+local Map = require("../src/shared/CrystalDepths")
 
 local function build(id: number, kind: Contracts.TowerKind, x: number, y: number): Contracts.Command
 	return { matchId = 1, requestId = id, action = "Build", kind = kind, x = x, y = y }
@@ -28,7 +28,7 @@ for y, row in Map.rows do
 		assert(Economy.placement(state.towers, x, y) == expected)
 		assert(Economy.command(state, prep, build(1, "Spring", x, y)) == expected)
 		if expected == "OK" then
-			assert(Economy.command(state, prep, build(2, "Crystal", x, y)) == "Occupied")
+			assert(Economy.command(state, prep, build(2, "Brazier", x, y)) == "Occupied")
 			assert(state.coins == 200 and #state.towers == 1)
 		else
 			assert(state.coins == 300 and #state.towers == 0)
@@ -63,8 +63,8 @@ assert(math.abs(corner.x - 6) < 1e-10 and math.abs(corner.y - 8) < 1e-10)
 assert(Range.contains(9, 8, 3, corner.x, corner.y))
 assert(not Range.contains(9, 8, 3, 6 - 1e-8, 8))
 
--- Все 18 цен, эффектов и границ уровня. Одна башня меняется независимо от остальных.
-assert(#Catalog.order == 6)
+-- Все 15 цен, эффектов и границ уровня. Одна башня меняется независимо от остальных.
+assert(#Catalog.order == 5)
 local seen: { [Contracts.TowerKind]: boolean } = {}
 for _, kind in Catalog.order do
 	local levels = Catalog.levels[kind]
@@ -85,14 +85,10 @@ for _, kind in Catalog.order do
 		assert(a.kind == kind and a.level == i and a.invested == invested)
 		assert(b.kind == kind and b.level == 1 and b.invested == levels[1].price)
 		assert(state.coins == 1000 - invested - b.invested)
-		if kind == "Crystal" or kind == "Spring" or kind == "Brazier" then
+		if kind == "Spring" or kind == "Brazier" then
 			assert(Range.touchesCell(7, 5, level.radius, 8 + i, 4))
 			assert(not Range.touchesCell(7, 5, level.radius, 9 + i, 4))
-			if kind == "Crystal" then
-				assert((level.slowScale < 1) == (i == 3))
-			else
-				assert((level.bonusTicks > 0) == (i == 3))
-			end
+			assert((level.bonusTicks > 0) == (i == 3))
 		else
 			assert(level.damage > 0 and level.intervalTicks > 0)
 			assert((level.flightTicks > 0) == (kind ~= "Geyser"))
@@ -138,7 +134,7 @@ for _, phase in { "Preparation", "Wave", "Break" } do
 		assert(Economy.command(state, match, sell(6, 1, refund)) == "Repeated")
 		assert(Economy.command(state, match, sell(7, 1, refund)) == "Missing")
 		assert(state.coins == 100 + refund and #state.towers == 0 and match.paused == paused)
-		assert(Economy.command(state, match, build(8, "Crystal", 7, 5)) == "OK")
+		assert(Economy.command(state, match, build(8, "Brazier", 7, 5)) == "OK")
 		assert(state.towers[1].id == 2 and Economy.command(state, match, upgrade(9, 1, 1)) == "Missing")
 	end
 end
@@ -162,7 +158,7 @@ assert(Economy.refund({ id = 1, kind = "Spring", level = 1, x = 7, y = 5, invest
 -- Общий кошелёк на три башни. Меню открыли до старта, продажу подтвердили в бою.
 local combo, started = Economy.new(1), Waves.new(1)
 assert(Economy.command(combo, started, build(1, "Spring", 7, 5)) == "OK")
-assert(Economy.command(combo, started, build(2, "Crystal", 7, 6)) == "OK")
+assert(Economy.command(combo, started, build(2, "Brazier", 7, 6)) == "OK")
 assert(Economy.command(combo, started, build(3, "Catapult", 7, 7)) == "OK" and combo.coins == 0)
 local quoted = Economy.refund(combo.towers[1], started.phase)
 assert(Waves.start(started))
@@ -179,6 +175,7 @@ for _, id in { -1, 0, 0.1, 2^53, 0/0, math.huge } do
 	assert(Economy.command(invalid, prep, build(id, "Spring", 7, 5)) == "Invalid")
 end
 local bad: { any } = {
+	{ action = "Build", x = 7, y = 5, kind = "Crystal" },
 	{ action = "Build", x = 7, y = 5, kind = "Spring", price = 0 },
 	{ action = "Build", x = 7, y = 5, kind = "Other" },
 	{ action = "Build", x = "7", y = 5, kind = "Spring" },
@@ -188,10 +185,11 @@ local bad: { any } = {
 	{ action = "Sell", towerId = 0/0 },
 	{ action = {} }, {},
 }
-for _, x in { 0, -1, 26, 7.5, 0/0, math.huge } do
+for _, x in { 0, -1, Map.width + 1, 7.5, 0/0, math.huge } do
 	table.insert(bad, build(1, "Spring", x, 5))
 	table.insert(bad, build(1, "Spring", 7, x))
 end
+table.insert(bad, build(1, "Spring", 7, Map.height + 1))
 for i, command in bad do
 	command.requestId, command.matchId = i, 1
 	assert(Economy.command(invalid, prep, command) ~= "OK")

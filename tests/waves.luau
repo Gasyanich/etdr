@@ -1,10 +1,10 @@
 --!strict
 local Clock = require("../src/shared/Clock")
-local GreenValley = require("../src/shared/GreenValley")
+local CrystalDepths = require("../src/shared/CrystalDepths")
 local Config = require("../src/shared/WaveConfig")
 local Waves = require("../src/shared/Waves")
 local dt = 1 / Clock.HZ
-local finish = #GreenValley.path - 1
+local finish = #CrystalDepths.path - 1
 
 local function killMinions(state: Waves.State)
 	for _, enemy in state.enemies do

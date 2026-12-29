@@ -1,5 +1,7 @@
 """Проверка содержимого rbxlx после сборки Rojo. Не запускает Studio."""
+import re
 import sys
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 root = ET.parse(sys.argv[1] if len(sys.argv) > 1 else "build/etdr.rbxlx").getroot()
@@ -33,11 +35,12 @@ for path, kind in [
     ("StarterPlayer/StarterPlayerScripts/Client/Particles", "ModuleScript"),
     ("StarterPlayer/StarterPlayerScripts/Client/Audio", "ModuleScript"),
     ("ReplicatedStorage/Shared/Playback", "ModuleScript"),
+    ("ReplicatedStorage/Shared/Palette", "ModuleScript"),
     ("ReplicatedStorage/Shared/Controls", "ModuleScript"),
     ("ReplicatedStorage/Shared/Gestures", "ModuleScript"),
     ("ReplicatedStorage/Shared/Contracts", "ModuleScript"),
     ("ReplicatedStorage/Shared/Clock", "ModuleScript"),
-    ("ReplicatedStorage/Shared/GreenValley", "ModuleScript"),
+    ("ReplicatedStorage/Shared/CrystalDepths", "ModuleScript"),
     ("ReplicatedStorage/Shared/WaveConfig", "ModuleScript"),
     ("ReplicatedStorage/Shared/Waves", "ModuleScript"),
     ("ReplicatedStorage/Shared/Range", "ModuleScript"),
@@ -60,34 +63,53 @@ for node in root.iter("Item"):
     if node.get("class") in {"Script", "LocalScript", "ModuleScript"}:
         assert node in expected_scripts, ("Unexpected script", node.findtext("Properties/string[@name='Name']"))
 
-for kind in ["Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier", "Goblin", "Rider", "Ogre", "Troll"]:
+models = item("ReplicatedStorage/Models", "Folder")
+assert not any(n.text == "Crystal" for n in models.findall("Item/Properties/string[@name='Name']"))
+for kind in ["Spring", "Geyser", "Catapult", "Obelisk", "Brazier", "Lightning", "Air", "Goblin", "Rider", "Ogre", "Troll"]:
     model = item(f"ReplicatedStorage/Models/{kind}", "Model")
     pivot = item(f"ReplicatedStorage/Models/{kind}/Root", "Part")
     assert model.findtext("Properties/Ref[@name='PrimaryPart']") == pivot.get("referent"), kind
-    if kind in {"Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier"}:
+    if kind in {"Spring", "Geyser", "Catapult", "Obelisk", "Brazier", "Lightning", "Air"}:
         sculpture = item(f"ReplicatedStorage/Models/{kind}/Sculpture", "MeshPart")
         for axis in "XYZ":
             initial = sculpture.findtext(f"Properties/Vector3[@name='InitialSize']/{axis}", "0")
             assert float(initial) > 0, (kind, "InitialSize", axis)
 
-valley = item("Workspace/Maps/GreenValley", "Model")
+depths = item("Workspace/Maps/CrystalDepths", "Model")
 item("ServerStorage/Maps/ReactionLab", "Model")
 assert not any(n.text == "ReactionLab" for n in item("Workspace", "Workspace").findall(".//string[@name='Name']"))
-for name in ["Forest", "Rocks", "Road", "Entrance", "Gate", "Bridge", "River"]:
-    group = item(f"Workspace/Maps/GreenValley/{name}", "Model")
+for name in ["Fungi", "Rocks", "Road", "Entrance", "Gate", "Bridge", "Rift", "Crystals", "Plateaus"]:
+    group = item(f"Workspace/Maps/CrystalDepths/{name}", "Model")
     assert group.find("Item[@class='Part']") is not None, name
-for part in valley.findall(".//Item[@class='Part']"):
+for part in depths.findall(".//Item[@class='Part']"):
     for prop in ["Anchored", "CanCollide", "CanQuery", "CanTouch"]:
         expected = "true" if prop == "Anchored" else "false"
         assert part.findtext(f"Properties/bool[@name='{prop}']") == expected, prop
 
 
 def centers(group, name):
-    parts = item(f"Workspace/Maps/GreenValley/{group}", "Model")
+    parts = item(f"Workspace/Maps/CrystalDepths/{group}", "Model")
     return {(float(p.findtext("Properties/CoordinateFrame/X")), float(p.findtext("Properties/CoordinateFrame/Z")))
             for p in parts.findall("Item") if p.findtext("Properties/string[@name='Name']") == name}
 
 
-assert centers("Bridge", "Bearer") == {(-8, -24), (0, -24)}
-assert centers("Gate", "Seal") == {(88, 24)}
+assert centers("Bridge", "Bearer") == {(x, 40) for x in (-16, -8, 0, 8, 16)}
+assert centers("Gate", "Seal") == {(160, 16)}
+# В том числе огни под настилом и растительность у кромки. Сравниваем
+# проекцию повёрнутых деталей с проходом и полным пятном основания башни.
+source = Path(__file__).resolve().parents[1] / "src/shared/CrystalDepths.luau"
+rows = re.findall(r'^\s*"([.#SB^~=]+)",', source.read_text(), re.MULTILINE)
+assert len(rows) == 23 and all(len(row) == 41 for row in rows)
+cells = [(8*(i-20), 8*(j-11)) for j, row in enumerate(rows)
+         for i, tile in enumerate(row) if tile in ".S=#B"]
+assert len(centers("Road", "Paver")) == 106
+for name in ["Fungi", "Rocks", "Rift", "Crystals", "Entrance", "Gate", "Timber"]:
+    for part in item(f"Workspace/Maps/CrystalDepths/{name}", "Model").findall("Item"):
+        frame = [float(v.text) for v in part.find("Properties/CoordinateFrame")]
+        size = [float(v.text) for v in part.find("Properties/Vector3[@name='size']")]
+        x, y, z = frame[:3]
+        w, h, d = (sum(abs(c)*extent/2 for c, extent in zip(frame[i:i+3], size)) for i in [3, 6, 9])
+        if y+h >= .55:
+            assert not any(abs(cx-x) < w+3.85 and abs(cz-z) < d+3.85 for cx, cz in cells), (name, x, y, z)
+
 print("rbxlx OK")

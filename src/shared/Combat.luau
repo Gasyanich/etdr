@@ -1,7 +1,8 @@
 --!strict
 local Contracts = require("./Contracts")
-local GreenValley = require("./GreenValley")
+local CrystalDepths = require("./CrystalDepths")
 local Range = require("./Range")
+local Config = require("./ReactionConfig")
 local Road = require("./Road")
 local Status = require("./Status")
 local TowerConfig = require("./TowerConfig")
@@ -22,7 +23,7 @@ local Combat = {}
 
 function Combat.new(): State
 	return {
-		road = Road.new(GreenValley.path),
+		road = Road.new(CrystalDepths.path),
 		lastShot = {},
 		flying = {},
 		effects = {},
@@ -46,7 +47,7 @@ local function hit(state: State, tick: number, towerId: number, level: number, a
 end
 
 local function inRange(enemy: Enemy, x: number, y: number, radius: number): boolean
-	local point = GreenValley.atDistance(enemy.distance)
+	local point = CrystalDepths.atDistance(enemy.distance)
 	return Range.contains(x, y, radius, point.x, point.y)
 end
 
@@ -56,11 +57,19 @@ local function land(state: State, waves: Waves.State, shot: Effect, target: Enem
 	if shot.attack ~= "Catapult" then
 		return
 	end
+	if Road.freeze(state.road, target.distance, waves.tick) then
+		-- Движение ещё впереди. Не повторяем контакт со статусами в этом шаге.
+		for _, enemy in waves.enemies do
+			if Road.atDistance(state.road, enemy.distance).surface == "Ice" then
+				enemy.speedScale = Config.iceSpeed
+			end
+		end
+	end
 	local radius = TowerConfig.levels.Catapult[level].splashRadius
 	if radius == 0 then
 		return
 	end
-	local center = GreenValley.atDistance(target.distance)
+	local center = CrystalDepths.atDistance(target.distance)
 	for _, enemy in waves.enemies do
 		if enemy ~= target and enemy.hp > 0 and inRange(enemy, center.x, center.y, radius) then
 			hit(state, waves.tick, shot.towerId, level, "Shard", enemy)

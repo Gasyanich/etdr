@@ -36,7 +36,7 @@ function Status.contact(enemy: Enemy, tile: Road.Tile, tick: number)
 		enemy.status = nil
 		enemy.statusUntil = nil
 	end
-	enemy.speedScale = if tile.surface == "Ice" then Config.iceSpeed * (tile.coldScale or 1) else 1
+	enemy.speedScale = if tile.surface == "Ice" then Config.iceSpeed else 1
 	enemy.waterBonus = if tile.surface == "Water" then tile.waterBonus else nil
 	local heated = tile.heated and tile.surface == "Dry"
 	if tile.surface == "Water" then
@@ -61,7 +61,7 @@ function Status.hit(enemy: Enemy, attack: Attack, level: TowerConfig.Level, tick
 	local amount = level.damage
 	if attack == "Shard" then
 		amount = level.splashDamage
-	elseif attack == "Catapult" and enemy.status == "Wet" then
+	elseif enemy.status == "Wet" then
 		amount *= level.wetMultiplier
 	elseif enemy.status == "Warm" then
 		if attack == "Obelisk" then

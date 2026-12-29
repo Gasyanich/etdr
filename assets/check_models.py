@@ -9,7 +9,9 @@ import xml.etree.ElementTree as ET
 
 ASSETS = Path(__file__).resolve().parent
 OUT = ASSETS.parent / "build/qa/02"
-KINDS = {"Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier", "Goblin", "Rider", "Ogre", "Troll"}
+TOWERS = {"Spring": "Water", "Geyser": "Water", "Catapult": "Ice", "Obelisk": "Fire",
+          "Brazier": "Fire", "Air": "Air", "Lightning": "Lightning"}
+KINDS = set(TOWERS) | {"Goblin", "Rider", "Ogre", "Troll"}
 
 
 def check_spring():
@@ -42,7 +44,7 @@ def check_spring():
 
 
 def check_tower(name, parts, primary):
-    root, mesh = parts
+    root, mesh, *trim = parts
     assert root.get("class") == "Part" and primary == root.get("referent")
     assert root.findtext("Properties/string[@name='Name']") == "Root"
     assert root.findtext("Properties/float[@name='Transparency']") == "1"
@@ -52,6 +54,14 @@ def check_tower(name, parts, primary):
         assert part.findtext("Properties/bool[@name='Anchored']") == "true"
         for key in ("CanCollide", "CanTouch", "CanQuery"):
             assert part.findtext(f"Properties/bool[@name='{key}']") == "false"
+    assert bool(trim) == (name in {"Geyser", "Obelisk"})
+    for part in trim:
+        assert part.get("class") == "Part"
+        frame = [float(node.text) for node in part.find("Properties/CoordinateFrame")]
+        size = [float(node.text) for node in part.find("Properties/Vector3")]
+        for axis in (0, 2):
+            radius = sum(abs(frame[3+3*axis+i]) * size[i]/2 for i in range(3))
+            assert abs(frame[axis]) + radius <= 3.9
     for key in ("MeshContent", "TextureContent"):
         uri = mesh.findtext(f"Properties/Content[@name='{key}']/uri")
         assert uri.startswith("rbxassetid://") and uri[13:].isdigit(), name
@@ -59,20 +69,22 @@ def check_tower(name, parts, primary):
     assert max(size[0], size[2]) < 7.8 and 7.5 <= size[1] <= 12, name
     for part, y in ((root, 0), (mesh, size[1] / 2)):
         frame = [float(node.text) for node in part.find("Properties/CoordinateFrame")]
-        assert math.dist(frame, [0, y, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]) < 1e-4
-    data = (ASSETS / "Valley" / (name + ".glb")).read_bytes()
+        front = 1 if part is root else -1
+        assert math.dist(frame, [0, y, 0, front, 0, 0, 0, 1, 0, 0, 0, front]) < 1e-4
+    data = (ASSETS / "Depths" / (TOWERS[name] + ".glb")).read_bytes()
     length = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20+length])
     mesh_data, = doc["meshes"]
     primitive, = mesh_data["primitives"]
     pos = doc["accessors"][primitive["attributes"]["POSITION"]]
     assert abs(pos["min"][1]) < 1e-5
-    extent = [(b-a)/0.28 for a, b in zip(pos["min"], pos["max"])]
+    scale = {"Brazier": .81, "Spring": .89}.get(name, 1)
+    extent = [(b-a)*scale/0.28 for a, b in zip(pos["min"], pos["max"])]
     assert math.dist(extent, size) < 0.001
     # Без InitialSize в rbxlx Studio видит MeshSize = 0, модель не помещается в карточке.
     initial = mesh.find("Properties/Vector3[@name='InitialSize']")
     assert initial is not None, name
-    native = [float(node.text) / 0.28 for node in initial]
+    native = [float(node.text) * scale / 0.28 for node in initial]
     assert math.dist(native, size) < 0.001, name
     triangles = doc["accessors"][primitive["indices"]]["count"] // 3
     assert 0 < triangles <= 20000 and doc["images"][0]["mimeType"] == "image/png"
@@ -84,7 +96,7 @@ def check_model(model):
     primary = model.findtext('Properties/Ref[@name="PrimaryPart"]')
     bottom, top = math.inf, 0
     parts = model.findall("Item")
-    if name in {"Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier"}:
+    if name in TOWERS:
         check_tower(name, parts, primary)
         return name
     assert 5 < len(parts) <= 36, name

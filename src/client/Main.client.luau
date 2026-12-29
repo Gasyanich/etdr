@@ -6,7 +6,6 @@ local GuiService = game:GetService("GuiService")
 local Input = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
 local ContentProvider = game:GetService("ContentProvider")
-local Lighting = game:GetService("Lighting")
 
 playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 GuiService.TouchControlsEnabled = false
@@ -15,7 +14,7 @@ StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
 
 local remote = Storage:WaitForChild("MatchEvent") :: RemoteEvent
 local shared = Storage:WaitForChild("Shared")
-for _, name in { "Contracts", "Clock", "Playback", "GreenValley", "TowerConfig", "WaveConfig", "EconomyConfig", "Economy", "Range", "Controls", "Gestures" } do
+for _, name in { "Contracts", "Clock", "Playback", "CrystalDepths", "TowerConfig", "WaveConfig", "EconomyConfig", "Economy", "Range", "Palette", "Controls", "Gestures" } do
 	shared:WaitForChild(name)
 end
 local Catalog = require(Storage.Shared.TowerConfig)
@@ -33,8 +32,6 @@ end
 local preload = task.spawn(function()
 	ContentProvider:PreloadAsync(sculptures)
 end)
-local exposure = Lighting.ExposureCompensation
-Lighting.ExposureCompensation = -0.55
 local Controls = require(Storage.Shared.Controls)
 local Gestures = require(Storage.Shared.Gestures)
 local Contracts = require(Storage.Shared.Contracts)
@@ -165,7 +162,6 @@ script.Destroying:Connect(function()
 	if coroutine.status(preload) == "suspended" then
 		task.cancel(preload)
 	end
-	Lighting.ExposureCompensation = exposure
 	for _, connection in connections do
 		connection:Disconnect()
 	end

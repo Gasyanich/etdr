@@ -30,7 +30,7 @@ local function press(action: string)
 end
 
 local function waitFor(ready: (Contracts.Snapshot) -> boolean): Contracts.Snapshot
-	for _ = 1, 120 * 60 do
+	for _ = 1, 240 * 60 do
 		frames += 1
 		if Match.advance(server, 1 / 60) then
 			local s = Match.snapshot(server)
@@ -68,13 +68,16 @@ end
 local function defend(speed: number, siege: boolean)
 	build("Geyser", 5, 6, 200)
 	build("Catapult", 7, 6, 80)
-	build("Crystal", 7, 5, 0)
+	Controls.select(ui, { x = 7, y = 6 })
+	press("Upgrade")
+	assert(ui.snapshot.coins == 0)
+	Controls.clear(ui)
 	if speed == 2 then
 		press("Speed")
 	end
 	press("Start")
 	assert(ui.snapshot.speed == speed)
-	for wave, tick in { 241, 636, 880, 1198 } do
+	for wave, tick in { 241, 652, 933, 1331 } do
 		local interval = waitFor(function(s) return s.phase == "Break" end)
 		assert(interval.wave == wave and interval.tick == tick and interval.breakTicks == 100)
 		assert(interval.gateHp == 100)
@@ -82,27 +85,17 @@ local function defend(speed: number, siege: boolean)
 		if wave == 1 then
 			assert(interval.coins == 108)
 			build("Spring", 5, 5, 8)
-			assert(ui.snapshot.road[8].surface == "Ice")
+			assert(ui.snapshot.road[8].surface == "Water")
 		elseif wave == 2 then
 			assert(interval.coins == 148)
-			Controls.select(ui, { x = 5, y = 6 })
-			press("Upgrade")
-			assert(ui.snapshot.coins == 88)
-			press("Upgrade")
-			assert(ui.snapshot.coins == 8)
+			build("Catapult", 8, 6, 28)
 		elseif wave == 3 then
-			assert(interval.coins == 128)
-			if not siege then
-				build("Obelisk", 18, 9, 28)
-			end
-		elseif siege then
-			assert(interval.coins == 284)
-		else
+			assert(interval.coins == 148)
+			build("Catapult", 7, 7, 28)
+		elseif not siege then
 			assert(interval.coins == 184)
-			build("Brazier", 18, 7, 104)
-			Controls.select(ui, { x = 7, y = 6 })
-			press("Upgrade")
-			assert(ui.snapshot.coins == 24)
+			build("Obelisk", 30, 15, 84)
+			build("Brazier", 28, 16, 4)
 		end
 		resume(interval)
 		local nextWave = waitFor(function(s) return s.phase == "Wave" end)
@@ -111,19 +104,19 @@ local function defend(speed: number, siege: boolean)
 
 	if siege then
 		local hit = waitFor(function(s) return s.gateHp < 100 end)
-		assert(hit.gateHp == 85 and hit.coins == 316 and hit.events[1].kind == "GateHit")
+		assert(hit.gateHp == 85 and hit.coins == 216 and hit.events[1].kind == "GateHit")
 		local boss = hit.enemies[1]
-		assert(#hit.enemies == 1 and boss.kind == "Troll" and boss.distance == 33 and boss.hp == 14)
+		assert(#hit.enemies == 1 and boss.kind == "Troll" and boss.distance == 110 and boss.hp == 44)
 		pause()
 		Controls.select(ui, { x = 7, y = 6 })
-		assert(not Controls.command(ui, "Sell") and ui.sale == 90)
+		assert(not Controls.command(ui, "Sell") and ui.sale == 150)
 		press("Sell")
-		assert(ui.snapshot.coins == 406)
-		build("Catapult", 23, 9, 286)
-		build("Geyser", 23, 11, 186)
-		Controls.select(ui, { x = 23, y = 9 })
+		assert(ui.snapshot.coins == 366)
+		build("Catapult", 39, 13, 246)
+		build("Geyser", 39, 15, 146)
+		Controls.select(ui, { x = 39, y = 13 })
 		press("Upgrade")
-		assert(ui.snapshot.coins == 106 and ui.snapshot.enemies[1].hp == boss.hp)
+		assert(ui.snapshot.coins == 66 and ui.snapshot.enemies[1].hp == boss.hp)
 		resume(hit)
 	end
 
@@ -132,10 +125,10 @@ local function defend(speed: number, siege: boolean)
 	assert(win.events[1].kind == "Kill" and win.events[1].enemyKind == "Troll")
 	assert(win.events[2].kind == "WaveEnd")
 	if siege then
-		assert(win.gateHp == 85 and win.coins == 216)
+		assert(win.gateHp == 85 and win.coins == 176)
 	else
-		assert(win.gateHp == 100 and win.coins == 166 and win.tick == 1970)
-		assert(frames * speed == 5910)
+		assert(win.gateHp == 100 and win.coins == 146 and win.tick == 3258)
+		assert(frames == math.ceil(3258 * 3 / speed))
 	end
 	press("Restart")
 end
@@ -148,7 +141,7 @@ for _, speed in { 1, 2 } do
 	local first = waitFor(function(s) return s.phase == "Break" end)
 	assert(first.wave == 1 and first.gateHp == 40 and first.coins == 360)
 	local loss = waitFor(Controls.ended)
-	assert(loss.phase == "Defeat" and loss.wave == 2 and loss.tick == 1216)
+	assert(loss.phase == "Defeat" and loss.wave == 2 and loss.tick == 3270)
 	assert(loss.gateHp == 0 and loss.coins == 360)
 	press("Restart")
 	defend(speed, false)

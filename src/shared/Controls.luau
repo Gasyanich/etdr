@@ -2,7 +2,8 @@
 local Contracts = require("./Contracts")
 local Economy = require("./Economy")
 local Catalog = require("./TowerConfig")
-local Map = require("./GreenValley")
+local Palette = require("./Palette")
+local Map = require("./CrystalDepths")
 local Clock = require("./Clock")
 
 type Snapshot = Contracts.Snapshot
@@ -10,6 +11,7 @@ type Tower = Contracts.Tower
 type Kind = Contracts.TowerKind
 export type State = {
 	snapshot: Snapshot,
+	palette: Palette.State,
 	requestId: number,
 	pending: Contracts.Command?,
 	kind: Kind?,
@@ -21,7 +23,7 @@ export type State = {
 local Controls = {}
 
 function Controls.new(snapshot: Snapshot): State
-	return { snapshot = snapshot, requestId = snapshot.lastRequestId }
+	return { snapshot = snapshot, palette = Palette.new(), requestId = snapshot.lastRequestId }
 end
 
 function Controls.ended(s: Snapshot): boolean
@@ -30,6 +32,7 @@ end
 
 function Controls.clear(state: State)
 	state.kind, state.cell, state.sale, state.error = nil, nil, nil, nil
+	state.palette.menuPage = nil
 end
 
 function Controls.tower(state: State): Tower?
@@ -56,6 +59,7 @@ function Controls.select(state: State, cell: Contracts.Cell?)
 		return
 	end
 	state.error, state.sale = nil, nil
+	state.palette.menuPage = nil
 	state.cell = cell
 	if not state.kind and not Controls.tower(state) then
 		state.cell = nil
@@ -119,6 +123,9 @@ function Controls.command(state: State, action: string): Contracts.Command?
 		return nil
 	end
 	state.error = nil
+	if not state.kind and not state.cell and Palette.navigate(state.palette, action) then
+		return nil
+	end
 	local cmd: Contracts.Command = { matchId = s.matchId, requestId = state.requestId + 1, action = "Start" }
 	local tower = Controls.tower(state)
 	if action == "Build" then

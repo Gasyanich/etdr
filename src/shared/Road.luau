@@ -8,7 +8,7 @@ export type Tile = Contracts.RoadView & {
 	cell: Contracts.Cell,
 	waterBonus: number?,
 	heatBonus: number,
-	coldScale: number?,
+	iceUntil: number?,
 	meltUntil: number?,
 	steamUntil: number,
 }
@@ -32,8 +32,12 @@ function Road.new(path: { Contracts.Cell }): State
 	return road
 end
 
+local function indexAt(distance: number): number
+	return math.floor(distance + 0.5 + 1e-9) + 1
+end
+
 function Road.atDistance(road: State, distance: number): Tile
-	return road[math.floor(distance + 0.5 + 1e-9) + 1]
+	return road[indexAt(distance)]
 end
 
 local function evaporate(tile: Tile, tick: number)
@@ -43,50 +47,51 @@ local function evaporate(tile: Tile, tick: number)
 	tile.steamUntil = tick + Config.steamTicks
 end
 
--- Связность задаёт маршрут. Талая вода проводит холод, но сама пока не замерзает.
-local function freezePools(road: State)
-	local first = 1
-	while first <= #road do
-		if road[first].surface == "Dry" then
-			first += 1
-			continue
+-- Холод приходит только в момент попадания. Уже замёрзший участок
+-- не продлевает свой срок и не передаёт удар на новую воду.
+function Road.freeze(road: State, distance: number, tick: number): boolean
+	local index = indexAt(distance)
+	local function freezeTile(tile: Tile?): boolean
+		if not tile or tile.surface ~= "Water" or tile.heated then
+			return false
 		end
-		local after = first
-		local frozen = false
-		while after <= #road and road[after].surface ~= "Dry" do
-			frozen = frozen or road[after].coldScale ~= nil
-			after += 1
-		end
-		for i = first, after - 1 do
-			local tile = road[i]
-			tile.surface = if frozen and not tile.heated then "Ice" else "Water"
-		end
-		first = after
+		tile.surface = "Ice"
+		tile.iceUntil = tick + Config.iceTicks
+		tile.iceOrigin = index
+		return true
 	end
+	if not freezeTile(road[index]) then
+		return false
+	end
+	for _, direction in { -1, 1 } do
+		local i = index + direction
+		while freezeTile(road[i]) do
+			i += direction
+		end
+	end
+	return true
 end
 
 function Road.advance(road: State, tick: number)
-	local split = false
 	for _, tile in road do
+		if tile.iceUntil and tick >= tile.iceUntil then
+			tile.surface = "Water"
+			tile.iceUntil, tile.iceOrigin = nil, nil
+		end
 		if tile.meltUntil and tick >= tile.meltUntil then
 			evaporate(tile, tile.meltUntil)
-			split = true
 		end
 		tile.steam = tick < tile.steamUntil
-	end
-	if split then
-		freezePools(road)
 	end
 end
 
 local function cover(tile: Tile, towers: { Contracts.Tower })
 	tile.waterBonus = nil
-	tile.coldScale = nil
 	tile.heated = false
 	tile.heatBonus = 0
 	for _, tower in towers do
 		local kind = tower.kind
-		if kind ~= "Spring" and kind ~= "Crystal" and kind ~= "Brazier" then
+		if kind ~= "Spring" and kind ~= "Brazier" then
 			continue
 		end
 		local level = TowerConfig.levels[kind][tower.level]
@@ -95,8 +100,6 @@ local function cover(tile: Tile, towers: { Contracts.Tower })
 		end
 		if kind == "Spring" then
 			tile.waterBonus = math.max(tile.waterBonus or 0, level.bonusTicks)
-		elseif kind == "Crystal" then
-			tile.coldScale = math.min(tile.coldScale or 1, level.slowScale)
 		else
 			tile.heated = true
 			tile.heatBonus = math.max(tile.heatBonus, level.bonusTicks)
@@ -112,24 +115,25 @@ function Road.refresh(road: State, towers: { Contracts.Tower }, tick: number)
 		cover(tile, towers)
 		if tile.waterBonus == nil then
 			tile.surface = "Dry"
+			tile.iceUntil, tile.iceOrigin = nil, nil
 			tile.meltUntil = nil
 		elseif not tile.heated then
-			tile.surface = "Water"
+			tile.surface = if tile.iceUntil then "Ice" else "Water"
 			tile.meltUntil = nil
 		elseif tile.surface == "Ice" then
+			tile.iceUntil, tile.iceOrigin = nil, nil
 			tile.surface = "Water"
 			tile.meltUntil = tick + Config.meltTicks
 		elseif not suppressed and not tile.meltUntil then
 			evaporate(tile, tick)
 		end
 	end
-	freezePools(road)
 end
 
 function Road.snapshot(road: State): { Contracts.RoadView }
 	local view: { Contracts.RoadView } = {}
 	for i, tile in road do
-		view[i] = { surface = tile.surface, steam = tile.steam, heated = tile.heated }
+		view[i] = { surface = tile.surface, steam = tile.steam, heated = tile.heated, iceOrigin = tile.iceOrigin }
 	end
 	return view
 end

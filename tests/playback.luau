@@ -87,6 +87,7 @@ assert(#nextFrame.flights == 0 and nextFrame.effects[1].kind == "Hit")
 
 -- За длинный кадр оба снаряда уже попали, врага нет. Оба следа сохраняются.
 local state = match(2)
+state.waves.enemies[1].hp = 16 -- Два попадания по раненой цели.
 assert(Match.advance(state, 0.2))
 local snap = Match.snapshot(state)
 assert(#snap.enemies == 0 and #snap.flights == 0)

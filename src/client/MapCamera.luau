@@ -1,9 +1,9 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
-local Map = require(Shared.GreenValley)
+local Map = require(Shared.CrystalDepths)
 local Contracts = require(Shared.Contracts)
 
-local rotation = CFrame.Angles(math.rad(-60), 0, 0)
+local rotation = CFrame.Angles(math.rad(-40), 0, 0)
 local halfWidth, halfDepth = Map.toWorld(Map.width, Map.height)
 
 local function ground(camera: Camera, x: number, y: number): Vector3
@@ -20,7 +20,7 @@ local function mount(field: Frame)
 	local selected: Contracts.Cell? = nil
 	local size = Vector2.zero
 	local origin = Vector2.zero
-	local distance = 0
+	local distance, overview, nearest = 0, 0, 0
 
 	local function place(cam: Camera)
 		cam.CFrame = rotation + (focus - rotation.LookVector * distance)
@@ -54,17 +54,40 @@ local function mount(field: Frame)
 		end
 	end
 
-	local function setDistance(cam: Camera)
-		-- Размер экрана с учётом фактического поля зрения и безопасных отступов.
-		distance = 200
-		place(cam)
-		local a = cam:WorldToScreenPoint(focus)
-		local b = cam:WorldToScreenPoint(focus + Vector3.xAxis * 100)
-		local focal = (b.X - a.X) * 2
-		local fit = math.max(214 / size.X, 64 / size.Y) * focal + 14
-		local nearest = math.max(46, 26 / size.Y * focal)
-		distance = math.max(nearest, fit / zoom)
-		zoom = fit / distance
+	-- Калибруем только при изменении окна или панелей. Ближний край
+	-- в перспективе шире дальнего. Проверяем его и оба высоких портала.
+	local function measure(cam: Camera)
+		local saved = focus
+		focus = Vector3.zero
+		local edge = halfDepth - Map.cellSize * 2.5
+		local function fits(world: Vector3): boolean
+			local p = cam:WorldToScreenPoint(world)
+			return p.Z > 1 and p.X >= origin.X + 4 and p.X <= origin.X + size.X - 4
+				and p.Y >= origin.Y + 4 and p.Y <= origin.Y + size.Y - 4
+		end
+		local low, high = halfDepth, 4096
+		for _ = 1, 15 do
+			distance = (low + high) / 2
+			place(cam)
+			local visible = true
+			for _, side in {-1, 1} do
+				local x = (halfWidth + Map.cellSize / 2) * side
+				visible = visible and fits(Vector3.new(x, 0, edge))
+					and fits(Vector3.new(x, 6, -edge))
+					and fits(Vector3.new(x + side * 31, 24, if side < 0 then -32 else 16))
+			end
+			if visible then
+				high = distance
+			else
+				low = distance
+			end
+		end
+		overview = high
+		local focal = cam.ViewportSize.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)))
+		nearest = math.max(45, 28 * focal / size.Y, 7 * Map.cellSize * focal / size.X)
+		zoom = math.clamp(zoom, 1, math.max(1, overview / nearest))
+		distance = overview / zoom
+		focus = saved
 	end
 
 	local api = {}
@@ -79,8 +102,11 @@ local function mount(field: Frame)
 			size, origin = field.AbsoluteSize, field.AbsolutePosition
 			cam.CameraType = Enum.CameraType.Scriptable
 			cam.FieldOfViewMode = Enum.FieldOfViewMode.Vertical
-			cam.FieldOfView = 40
-			setDistance(cam)
+			-- На низком качестве мелкие детали исчезают за дальностью отрисовки.
+			-- Подбираем объектив по доступной области, сохраняя наклон и масштаб.
+			local focalLimit = math.max(1, math.min(0.85 * (size.X - 8), 2.85 * (size.Y - 8)))
+			cam.FieldOfView = math.clamp(math.deg(2 * math.atan(cam.ViewportSize.Y / (2 * focalLimit))), 44, 66)
+			measure(cam)
 			adjust(cam, Vector3.zero)
 		end
 		cam.Focus = CFrame.new(focus)
@@ -93,8 +119,13 @@ local function mount(field: Frame)
 		end
 		local before = ground(cam, oldX, oldY)
 		if factor ~= 1 then
-			zoom = math.clamp(zoom * factor, 0.65, 6)
-			setDistance(cam)
+			zoom = math.clamp(zoom * factor, 1, math.max(1, overview / nearest))
+			distance = overview / zoom
+			if zoom == 1 then
+				focus = Vector3.zero
+				adjust(cam, Vector3.zero)
+				return
+			end
 			place(cam)
 		end
 		adjust(cam, before - ground(cam, x, y))

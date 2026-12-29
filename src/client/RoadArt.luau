@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Contracts = require(Shared.Contracts)
-local Map = require(Shared.GreenValley)
+local Map = require(Shared.CrystalDepths)
 local Art = require(script.Parent:WaitForChild("WorldArt"))
 local Particles = require(script.Parent:WaitForChild("Particles"))
 
@@ -124,14 +124,8 @@ local function mount(folder: Folder)
 				continue
 			end
 			local delay = -1
-			if tile.surface == "Ice" and not snapshot.paused and not (old and old.tile.surface == "Ice") then
-				local cell = Map.path[i]
-				delay = 0.36
-				for _, tower in snapshot.towers do
-					if tower.kind == "Crystal" then
-						delay = math.min(delay, 0.04 * (math.abs(cell.x - tower.x) + math.abs(cell.y - tower.y)))
-					end
-				end
+			if tile.iceOrigin and not snapshot.paused and not (old and old.tile.surface == "Ice") then
+				delay = math.min(0.36, 0.04 * math.abs(i - tile.iceOrigin))
 			end
 			tiles[i] = draw(folder, i, tile, delay)
 		end

@@ -2,6 +2,7 @@
 local Storage = game:GetService("ReplicatedStorage")
 local Shared = Storage.Shared
 local Catalog = require(Shared.TowerConfig)
+local Palette = require(Shared.Palette)
 local Economy = require(Shared.Economy)
 local WaveConfig = require(Shared.WaveConfig)
 local Controls = require(Shared.Controls)
@@ -11,8 +12,16 @@ local rgb = Color3.fromRGB
 local ink, panel, white = rgb(24, 21, 54), rgb(50, 49, 92), rgb(255, 253, 247)
 local sun, mint, coral, iris = rgb(255, 213, 78), rgb(73, 230, 150), rgb(255, 120, 97), rgb(161, 145, 255)
 local muted, disabled = rgb(205, 202, 244), rgb(138, 139, 165)
-local accents = { rgb(61, 190, 255), rgb(110, 235, 255), rgb(255, 141, 74) }
-local labels = { "Источник", "Гейзер", "Кристалл", "Катапульта", "Обелиск", "Жаровня" }
+local accents: { [string]: Color3 } = {
+	All = iris, Water = rgb(68, 155, 255), Ice = rgb(184, 249, 255), Fire = rgb(255, 153, 85),
+}
+local elements: { [string]: string } = { All = "Все", Water = "Вода", Ice = "Лёд", Fire = "Огонь" }
+local shortNames: { [string]: string } = { Catapult = "Катапульта", Obelisk = "Обелиск" }
+local tips: { [string]: { title: string, text: string } } = {
+	Water = { title = "Гейзер + Катапульта", text = "Мокрые враги получают больше урона\nот глыб и следующих ударов воды." },
+	Ice = { title = "Источник + Катапульта", text = "Если глыба попадает во врага в воде,\nзамерзает вся лужа." },
+	Fire = { title = "Жаровня + Обелиск", text = "Обелиск сильнее бьёт согретых врагов.\nУчти, что жар растопит лёд." },
+}
 local errors: { [string]: string } = {
 	Changed = "Условия изменились", RateLimited = "Слишком быстро", Occupied = "Место занято",
 	Insufficient = "Не хватает монет", Closed = "Действие недоступно",
@@ -84,7 +93,7 @@ local function icon(parent: GuiObject, kind: Contracts.TowerKind)
 	local frame, size = model:GetBoundingBox()
 	local center = frame.Position
 	local distance = math.max(size.Y, size.X, size.Z) * 2.12
-	camera.CFrame = CFrame.lookAt(center + Vector3.new(6, 8, 13).Unit * distance, center)
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(1, 5, 14).Unit * distance, center)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	viewport.Parent = parent
@@ -134,13 +143,68 @@ local function mount(gui: PlayerGui)
 	local pause = button(upper, "Pause", "Пауза", iris, 535, 0, 85, 48)
 
 	local palette = box(lower, "Palette", 0, 0, 620, 76)
-	local prices: { TextLabel } = {}
-	for index, kind in Catalog.order do
-		local card = button(palette, kind, "", accents[math.ceil(index / 2)], (index - 1) * 105, 0, 95, 76)
-		icon(card, kind)
-		coin(card, 64, 7, 17)
-		prices[index] = label(card, tostring(Catalog.levels[kind][1].price), 19, ink, 51, 24, 41, 24)
-		label(card, labels[index], 16, ink, 3, 47, 89, 21)
+	local filter = button(palette, "Elements", "", panel, 0, 0, 95, 76)
+	local filterTitle = label(filter, "", 16, muted, 4, 4, 87, 20)
+	local filterName = label(filter, "", 20, white, 4, 25, 87, 24)
+	local pageNumber = label(filter, "", 14, muted, 4, 49, 87, 16)
+	local previous = button(palette, "Previous", "‹", iris, 105, 0, 45, 76)
+	local nextPage = button(palette, "Next", "›", iris, 575, 0, 45, 76)
+	previous.TextSize, nextPage.TextSize = 36, 36
+	local tip = box(palette, "Tip", 0, 0, 305, 76)
+	style(tip, panel, 12)
+	local tipTitle = label(tip, "", 18, sun, 9, 4, 287, 22)
+	local tipText = label(tip, "", 15, white, 9, 27, 287, 37)
+	local prices: { [Contracts.TowerKind]: TextLabel } = {}
+	local cards: { TextButton } = {}
+	local lastGroup: Palette.Group? = nil
+	local lastPage, lastMenu = 0, false
+
+	-- Модели создаём лишь для видимой страницы, без пересборки при каждом снимке боя.
+	local function showPage(state: Palette.State)
+		local first, last, page, pages = Palette.bounds(state)
+		local group = state.groups[state.group]
+		local menu = state.menuPage ~= nil
+		if lastGroup == group and lastPage == page and lastMenu == menu then
+			return
+		end
+		lastGroup, lastPage, lastMenu = group, page, menu
+		for _, card in cards do
+			buttons[card.Name] = nil
+			card:Destroy()
+		end
+		table.clear(cards)
+		table.clear(prices)
+		local advice = tips[group.element]
+		tip.Visible = not menu and #group.kinds <= 2 and advice ~= nil
+		if tip.Visible and advice then
+			local left = 105 * (1 + #group.kinds)
+			tip.Position, tip.Size = UDim2.fromOffset(left, 0), UDim2.fromOffset(620 - left, 76)
+			tipTitle.Size, tipText.Size = UDim2.new(1, -18, 0, 22), UDim2.new(1, -18, 0, 37)
+			tipTitle.Text, tipText.Text = advice.title, advice.text
+		end
+		previous.Visible, nextPage.Visible = pages > 1, pages > 1
+		filterTitle.Text = if menu then "‹ Назад" else "Стихии ›"
+		filterName.Text, filterName.TextColor3 = elements[group.element], accents[group.element]
+		filterName.Position = UDim2.fromOffset(4, if pages > 1 then 24 else 32)
+		pageNumber.Text = if pages > 1 then ("%d / %d"):format(page, pages) else ""
+		for index = first, last do
+			local x = (if pages > 1 then 157 else 105) + (index - first) * 105
+			if menu then
+				local choice = state.groups[index]
+				local card = button(palette, "Group" .. index, "", accents[choice.element], x, 0, 95, 76)
+				label(card, elements[choice.element], 19, ink, 4, 9, 87, 26)
+				label(card, "Башен · " .. #choice.kinds, 15, ink, 4, 38, 87, 19)
+				table.insert(cards, card)
+			else
+				local kind = group.kinds[index]
+				local card = button(palette, kind, "", accents[Palette.elements[kind]], x, 0, 95, 76)
+				icon(card, kind)
+				coin(card, 64, 7, 17)
+				prices[kind] = label(card, tostring(Catalog.levels[kind][1].price), 19, ink, 51, 24, 41, 24)
+				label(card, shortNames[kind] or Catalog.names[kind], 16, ink, 3, 47, 89, 21)
+				table.insert(cards, card)
+			end
+		end
 	end
 
 	local detail = box(lower, "Details", 0, 0, 620, 76)
@@ -163,7 +227,7 @@ local function mount(gui: PlayerGui)
 
 	local function layout()
 		local size = root.AbsoluteSize
-		local scale = math.clamp(math.min((size.X - 14) / 620, size.Y / 267), 0.1, 1.45)
+		local scale = math.clamp(math.min((size.X - 14) / 620, math.max(0.94, size.Y / 322)), 0.1, 1.45)
 		topScale.Scale, bottomScale.Scale = scale, scale
 		local top, bottom = 10 + math.ceil(48 * scale), 10 + math.ceil(76 * scale)
 		field.Position = UDim2.fromOffset(0, top)
@@ -193,8 +257,11 @@ local function mount(gui: PlayerGui)
 		speed.Text = "×" .. s.speed
 		finish.Visible, palette.Visible, detail.Visible = ended, not ended and not kind, not ended and kind ~= nil
 		outcome.Text = if s.phase == "Victory" then "Победа!" else "Поражение"
-		for index, id in Catalog.order do
-			prices[index].TextColor3 = if s.coins >= Catalog.levels[id][1].price then ink else rgb(147, 25, 56)
+		if palette.Visible then
+			showPage(state.palette)
+			for id, price in prices do
+				price.TextColor3 = if s.coins >= Catalog.levels[id][1].price then ink else rgb(147, 25, 56)
+			end
 		end
 		if not kind then
 			return

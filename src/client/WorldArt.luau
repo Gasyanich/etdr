@@ -1,14 +1,14 @@
 --!strict
 local Storage = game:GetService("ReplicatedStorage")
-local Map = require(Storage.Shared.GreenValley)
+local Map = require(Storage.Shared.CrystalDepths)
 local Contracts = require(Storage.Shared.Contracts)
 local Particles = require(script.Parent:WaitForChild("Particles"))
 
 local Art = {}
 local rgb, v = Color3.fromRGB, Vector3.new
-local water, ice, fire = rgb(14, 180, 255), rgb(146, 248, 255), rgb(255, 87, 30)
+local water, ice, fire = rgb(28, 122, 255), rgb(176, 249, 255), rgb(255, 87, 30)
 Art.colors = {
-	Spring = water, Geyser = water, Crystal = ice, Catapult = ice, Shard = ice,
+	Spring = water, Geyser = water, Catapult = ice, Shard = ice,
 	Obelisk = fire, Brazier = fire,
 }
 
@@ -46,8 +46,7 @@ end
 
 function Art.tower(parent: Instance, kind: Contracts.TowerKind, name: string, cell: Contracts.Cell): Model
 	local x, z = Map.toWorld(cell.x, cell.y)
-	local angle = if kind == "Catapult" then math.rad(90) else 0
-	return Art.clone(parent, kind, name, CFrame.new(x, 0, z) * CFrame.Angles(0, angle, 0))
+	return Art.clone(parent, kind, name, CFrame.new(x, 0, z))
 end
 
 function Art.muzzle(model: Model): Vector3
@@ -67,7 +66,7 @@ function Art.level(model: Model, tower: Contracts.Tower)
 		local mount = Instance.new("Attachment")
 		mount.Name = "Muzzle"
 		local height = model:GetExtentsSize().Y
-		mount.Position = if tower.kind == "Catapult" then v(0, height - 1, -2.35)
+		mount.Position = if tower.kind == "Catapult" then v(1.35, height - 1.2, 0)
 			else v(0, height * 0.79, 0)
 		mount.Parent = root
 		local style = if color == water then "Spray" elseif color == ice then "Frost" else "Embers"

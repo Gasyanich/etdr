@@ -9,7 +9,7 @@ export type Map = {
 	read path: { Cell },
 }
 
-export type TowerKind = "Spring" | "Geyser" | "Crystal" | "Catapult" | "Obelisk" | "Brazier"
+export type TowerKind = "Spring" | "Geyser" | "Catapult" | "Obelisk" | "Brazier"
 export type EnemyKind = "Goblin" | "Rider" | "Ogre" | "Troll"
 export type Resource = "Coins"
 export type Phase = "Preparation" | "Wave" | "Break" | "Victory" | "Defeat"
@@ -46,7 +46,7 @@ export type EnemyView = {
 	maxHp: number,
 	status: ("Wet" | "Warm" | "Burning")?,
 }
-export type RoadView = { surface: "Dry" | "Water" | "Ice", steam: boolean, heated: boolean }
+export type RoadView = { surface: "Dry" | "Water" | "Ice", steam: boolean, heated: boolean, iceOrigin: number? }
 
 export type Attack = "Geyser" | "Obelisk" | "Catapult" | "Shard"
 export type Effect = {

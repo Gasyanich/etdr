@@ -3,6 +3,6 @@
   "Properties": {"Attributes":{"Attributes":{"Rojo_Target_PrimaryPart":{"String":"ETDRSpring"}}}},
   "Children": [
     {"Name":"Root","ClassName":"Part","Properties":{"Anchored":true,"CanCollide":false,"CanTouch":false,"CanQuery":false,"CastShadow":false,"Material":"SmoothPlastic","Shape":"Block","Color":[0.18824,0.15294,0.27451],"Size":[0.1,0.1,0.1],"CFrame":[0,0,0,1,0,0,0,1,0,0,0,1],"Attributes":{"Attributes":{"Rojo_Id":{"String":"ETDRSpring"}}},"Transparency":1}},
-    {"Name":"Sculpture","ClassName":"MeshPart","Properties":{"Anchored":true,"CanCollide":false,"CanTouch":false,"CanQuery":false,"CastShadow":true,"Material":"SmoothPlastic","Color":[1,1,1],"Size":[7.00186,9.6,7.01123],"CFrame":[0,4.8,0,1,0,0,0,1,0,0,0,1],"MeshId":"rbxassetid://103860835914556","TextureID":"rbxassetid://89197139143991","DoubleSided":true,"InitialSize":[1.9605194,2.688,1.9631441]}}
+    {"Name":"Sculpture","ClassName":"MeshPart","Properties":{"Anchored":true,"CanCollide":false,"CanTouch":false,"CanQuery":false,"CastShadow":true,"Material":"SmoothPlastic","Color":[1,1,1],"Size":[6.3648,8.5885,6.41515],"CFrame":[0,4.29425,0,-1,0,0,0,1,0,0,0,-1],"MeshId":"rbxassetid://102313240640626","TextureID":"rbxassetid://114012748249660","DoubleSided":true,"InitialSize":[2.00240803,2.7019999,2.01824951]}}
   ]
 }

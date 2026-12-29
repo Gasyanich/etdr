@@ -1,7 +1,7 @@
 --!strict
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Contracts = require(Shared.Contracts)
-local Map = require(Shared.GreenValley)
+local Map = require(Shared.CrystalDepths)
 local Playback = require(Shared.Playback)
 local Art = require(script.Parent:WaitForChild("WorldArt"))
 local rgb = Color3.fromRGB
