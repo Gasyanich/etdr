@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETDR · Десять миров</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#141519;--ink:#faf8ef;--accent:#e0fd90}
+body{margin:0 auto;width:min(94%,1560px);background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{padding:clamp(24px,4vw,70px) 0 16px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,5vw,74px);font-weight:680;letter-spacing:-.05em;line-height:1.12}
+header p{font-size:13px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+nav,footer,.bar,.modes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+nav{position:sticky;top:0;z-index:1;background:var(--bg);padding:10px 0 14px}
+button,a{color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+button,.original{padding:9px 16px;border:0;border-radius:22px;background:#28292f;font-size:14px;font-weight:550;text-decoration:none}
+button:hover,.original:hover{background:#43464d}
+button[aria-pressed=true]{background:var(--accent);color:#15200c}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#caption{font-size:15px;color:#c0c1c6;margin-bottom:20px;min-height:1.45em}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 22px}
+figure{margin:0;min-width:0}
+figure a{display:block;position:relative;overflow:hidden;border-radius:12px;background:#23252b}
+figure a::after{content:'↗';position:absolute;top:12px;right:12px;padding:4px 11px;background:#121117cb;border-radius:50%;opacity:0}
+figure a:hover::after{opacity:1}
+figure img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+figcaption{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;padding-top:12px}
+.num{font:500 15px/1.4 ui-monospace,monospace;color:var(--accent);grid-row:span 2;padding-top:4px}
+h2{font-size:clamp(19px,1.55vw,26px);font-weight:620;letter-spacing:-.035em;line-height:1.2}
+figcaption p,footer{font-size:14px;color:#b1b2b9}
+footer{padding:30px 0 40px;border-top:1px solid #393a40;margin-top:40px;justify-content:space-between}
+dialog{background:#101114;color:inherit;width:100%;height:100%;max-width:none;max-height:none;padding:12px;border:0}
+dialog[open]{display:flex;flex-direction:column;gap:10px}
+body:has(dialog[open]){overflow:hidden}
+.bar{justify-content:space-between}
+.bar h2{flex:1}
+#full{width:100%;min-height:0;flex:1;object-fit:contain}
+dialog .modes{justify-content:center}
+#close{font-size:21px;padding:4px 12px}
+@media(max-width:700px){main{grid-template-columns:1fr;gap:24px}button,.original{padding:9px 10px;font-size:13px}.bar h2{font-size:17px}nav,.modes{gap:4px}#caption{font-size:14px}dialog{padding:7px}}
+@media(max-height:500px){dialog[open]{padding:4px 8px;gap:3px}dialog button,.original{padding:5px 11px}header{padding:16px 0 0}h1{font-size:28px}header p{margin:0}nav{padding:6px 0}}
+</style>
+<header><p>ETDR &nbsp; / &nbsp; Визуальные концепты</p><h1>Десять миров</h1></header>
+<nav aria-label="Сравнить все миры"></nav>
+<p id="caption"></p>
+<main></main>
+<footer><span>Эскизы будущей игры · 44 изображения</span><a href="prompts.md">Запросы для генерации</a></footer>
+<dialog aria-labelledby="name">
+  <div class="bar">
+    <button id="prev" aria-label="Предыдущий мир">←</button>
+    <button id="next" aria-label="Следующий мир">→</button>
+    <h2 id="name"></h2>
+    <button id="variant" hidden></button>
+    <a class="original" target="_blank" rel="noopener">PNG ↗</a>
+    <button id="close" aria-label="Закрыть">×</button>
+  </div>
+  <img id="full" alt="">
+  <div class="modes" role="group" aria-label="Кадр мира"></div>
+</dialog>
+<script>
+const worlds = [
+  [
+    "01-tidal-porcelain",
+    "Фарфоровый прилив",
+    "Глазурь, кобальтовая роспись и золотые швы"
+  ],
+  [
+    "02-ember-foundry",
+    "Литейная над лавой",
+    "Базальт, медные механизмы и раскалённые разломы"
+  ],
+  [
+    "03-paper-theatre",
+    "Бумажный театр",
+    "Складки оригами и осенние клёны"
+  ],
+  [
+    "04-moon-garden",
+    "Лунный сад",
+    "Светящиеся грибы, тёмный мох и лунный свет"
+  ],
+  [
+    "05-sky-brass",
+    "Небесная верфь",
+    "Облака, латунь и эмалированные двигатели"
+  ],
+  [
+    "06-wool-wilds",
+    "Шерстяные дебри",
+    "Вязаные герои и лоскутный лес"
+  ],
+  [
+    "07-sun-dial",
+    "Город солнечных часов",
+    "Охра, бирюза и чёткие контуры комикса"
+  ],
+  [
+    "08-crystal-depths",
+    "Кристальные глубины",
+    "Воксельные пещеры и подвесной мост. Откройте кадр для сравнения с рифом.",
+    ["08-neon-reef","Неоновый риф"]
+  ],
+  [
+    "09-ink-winter",
+    "Зимняя тушь",
+    "Морозные горы, взмахи кисти и киноварь"
+  ],
+  [
+    "10-orchard",
+    "Цитрусовое королевство",
+    "Пластилиновый сад, мандарины и терракота"
+  ]
+];
+const shots = [
+ ['arena-towers','С башнями','Выберите мир, чтобы рассмотреть его в деталях и переключить кадр.'],
+ ['arena','Арена','Пустые арены. Сравните изгибы дороги, подходы к базе и свободное место для башен.'],
+ ['towers','Башни','Слева направо — вода, лёд, огонь, молния и воздух.'],
+ ['enemies','Враги','Гоблин, волчий всадник, огр, виверна и скелет-щитоносец. Цвета стихий на врагах служат для сравнения образов.']
+];
+const find = query => document.querySelector(query);
+const viewer = find('dialog');
+const photos = [];
+let mode = 0, world = 0, shot = 0, alternate = false;
+const file = (entry,j) => entry[0] + '/' + shots[j][0] + '.png';
+const label = (entry,j) => entry[1] + ' · ' + shots[j][1];
+function showButtons(container, selected, update) {
+  shots.forEach(([,title],j) => {
+    let button = container.children[j];
+    if (!button) {
+      button = document.createElement('button');
+      button.textContent = title;
+      button.onclick = () => update(j);
+      container.append(button);
+    }
+    button.setAttribute('aria-pressed',j === selected);
+  });
+}
+function display(i,j,useAlternate=false) {
+  world = (i + worlds.length) % worlds.length;
+  shot = (j + shots.length) % shots.length;
+  const entry = worlds[world];
+  const variant = entry[3];
+  alternate = useAlternate && Boolean(variant);
+  const current = alternate ? variant : entry;
+  const [id,title] = current;
+  find('#variant').hidden = !variant;
+  if (variant) find('#variant').textContent = 'Показать «' + (alternate ? entry : variant)[1] + '»';
+  find('#name').textContent = id.slice(0,2) + '  /  ' + title;
+  find('#full').src = find('.original').href = file(current,shot);
+  find('#full').alt = label(current,shot);
+  showButtons(find('.modes'),shot,k=>display(world,k,alternate));
+  if (!viewer.open) viewer.showModal();
+}
+function compare(j) {
+  mode=j;
+  showButtons(find('nav'),mode,compare);
+  find('#caption').textContent=shots[mode][2];
+  photos.forEach((img,i) => {
+    img.src=img.parentElement.href=file(worlds[i],mode);
+    img.alt=label(worlds[i],mode);
+  });
+}
+worlds.forEach(([id,title,tag],i) => {
+  const fig=document.createElement('figure');
+  fig.innerHTML='<a><img loading="lazy" decoding="async" alt=""></a><figcaption><span class="num">'+id.slice(0,2)+'</span><h2>'+title+'</h2><p>'+tag+'</p></figcaption>';
+  const link=fig.querySelector('a');
+  link.onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    display(i,mode);
+  };
+  photos.push(link.firstElementChild);
+  find('main').append(fig);
+});
+find('#close').onclick=()=>viewer.close();
+find('#variant').onclick=()=>display(world,shot,!alternate);
+find('#prev').onclick=()=>display(world-1,shot);
+find('#next').onclick=()=>display(world+1,shot);
+viewer.onkeydown=event=>{
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if (delta) {
+    event.preventDefault();
+    display(world+delta[0],shot+delta[1],delta[0] === 0 && alternate);
+  }
+};
+compare(0);
+</script>
+</html>

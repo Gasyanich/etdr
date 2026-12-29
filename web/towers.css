@@ -1,0 +1,87 @@
+* { box-sizing: border-box }
+
+body {
+  --accent: #56deff;
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(16px, 4dvh, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background:
+    url('./cavern.svg') center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--accent) 25%, transparent), transparent 50%),
+    radial-gradient(ellipse at 50% 55%, #252765 0%, #111946 48%, #060a20 90%);
+  font-family: system-ui, sans-serif;
+  color: #f5f8ff;
+  user-select: none;
+}
+
+header, nav, button, h1 { display: flex; align-items: center }
+header { margin: 1.5dvh 1vw 0; gap: 10px }
+header img { width: clamp(24px, 5dvh, 36px); height: auto }
+strong { font-size: clamp(18px, 3dvh, 26px); letter-spacing: .1em; font-weight: 900 }
+header a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  border-left: 1px solid #ffffff38;
+  padding-left: 1em;
+  margin-left: .3em;
+  color: #bec9f6;
+  font-size: clamp(13px, 2.2dvh, 17px);
+  font-weight: 600;
+}
+
+main { display: grid; grid-template-rows: minmax(0, 1fr) auto }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab }
+canvas:active { cursor: grabbing }
+h1 {
+  justify-content: center;
+  text-align: center;
+  gap: .75em;
+  margin: 0 0 2.5dvh;
+  font-size: clamp(20px, 4.4dvh, 36px);
+  line-height: 1.1;
+}
+h1::before, h1::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  box-shadow: 0 0 16px var(--accent);
+  transform: rotate(45deg);
+}
+
+nav { justify-content: center; gap: clamp(6px, 1.2vw, 16px) }
+button {
+  font: inherit;
+  font-weight: 700;
+  font-size: clamp(14px, 2.4dvh, 18px);
+  justify-content: center;
+  gap: .55em;
+  width: clamp(0px, 28vw, 158px);
+  height: clamp(46px, 8dvh, 62px);
+  color: #e2e8ff;
+  background: linear-gradient(#222d5c, #141b3f);
+  border: 1px solid #495787;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #070921;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button[data-element="water"] { --color: #42d4ff }
+button[data-element="ice"] { --color: #b6f3ff }
+button[data-element="fire"] { --color: #ff975c }
+button svg { width: 1.35em; fill: currentColor; color: var(--color) }
+button:hover { border-color: var(--color) }
+button[aria-pressed="true"] {
+  border-color: var(--color);
+  background: linear-gradient(color-mix(in srgb, var(--color) 40%, #222d5c), #192855);
+  box-shadow: 0 3px 0 var(--color), 0 0 26px color-mix(in srgb, var(--color) 20%, transparent);
+  color: white;
+}
+button:focus-visible { outline: 2px solid white; outline-offset: 5px }
+button:disabled { opacity: .6; cursor: wait }

@@ -3,37 +3,110 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#090e29" />
+    <meta name="theme-color" content="#070c35" />
     <link rel="icon" href="./crystal.svg" />
     <title>ETDR · Кристальные глубины</title>
   </head>
   <body>
+    <canvas id="map" aria-label="Карта. Коснитесь клетки для выбора, перетащите для перемещения, разведите пальцы для приближения."></canvas>
+    <div id="steam" aria-hidden="true"></div>
+    <canvas id="effects" aria-hidden="true"></canvas>
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 3v6q0 7-9 11Q3 18 3 11V5Z"/><path d="M8 11h8m-4-4v8"/></symbol>
+    </svg>
+    <div class="hud">
     <header>
       <img src="./crystal.svg" alt="" width="34" height="38" />
       <strong>ETDR</strong>
-      <span>Кристальные глубины</span>
+      <h1>Кристальные глубины</h1>
     </header>
-    <main>
-      <canvas aria-label="Модель башни. Проведите по горизонтали, чтобы повернуть её."></canvas>
-      <h1 aria-live="polite">Загрузка…</h1>
-    </main>
-    <nav aria-label="Стихия">
-      <button data-element="water" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path fill-rule="evenodd" d="M12 1C10 5 4 9 4 15a8 8 0 0 0 16 0c0-6-6-10-8-14zm-5 13c1 3 2 4 5 5-4 1-6-2-5-5Z"/>
-        </svg>Вода
+    <div id="battle" hidden>
+      <div class="health" aria-label="Здоровье ворот" title="Здоровье ворот">
+        <svg aria-hidden="true"><use href="#shield"/></svg><b id="hp">100</b>
+      </div>
+      <div class="wave">
+        <b id="wave">Волна 1/5</b>
+        <div id="progress"></div>
+      </div>
+      <button id="speed" aria-label="Скорость боя" title="Скорость боя">×1</button>
+      <button id="start" class="play">В бой!</button>
+      <button id="pause" hidden>Пауза</button>
+    </div>
+    <div class="tools">
+    <div class="wallet" aria-label="Запас монет"><span class="coin"></span><span id="coins">300</span></div>
+    <button id="audio" aria-label="Звук" aria-pressed="true" title="Выключить звук">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9h4l5-5v16l-5-5H3z"/>
+        <path class="waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        <path class="muted" d="m16 9 6 6m0-6-6 6"/>
+      </svg>
+    </button>
+    <a id="gallery" href="./towers.html" aria-label="Башни">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 3h4v4h2V3h4v4h2V3h4v7l-3 3 2 8H5l2-8-3-3Z M7 12h10M11 21v-4h2v4"/>
+      </svg><span>Башни</span>
+    </a>
+    <nav aria-label="Масштаб">
+      <button id="out" aria-label="Отдалить">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
       </button>
-      <button data-element="ice" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/>
-        </svg>Лёд
+      <span id="zoom">1×</span>
+      <button id="in" aria-label="Приблизить">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
       </button>
-      <button data-element="fire" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M13 1c1 5-1 7-3 9 0-2-1-3-3-4 1 4-3 5-3 10a8 8 0 0 0 6 7c-3-4 2-6 2-10 4 3 5 7 2 10 5-1 7-5 6-10-1-5-4-10-7-12Z"/>
-        </svg>Огонь
+      <button id="reset" aria-label="Вся карта" title="Вся карта">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
       </button>
     </nav>
+    </div>
+    </div>
+    <div id="boss" hidden>
+      <div><b id="boss-name">Тролль Каменного брода</b><span id="boss-hp"></span></div>
+      <div class="meter"><i></i></div>
+    </div>
+    <p role="status">Загрузка карты…</p>
+    <aside hidden>
+      <output></output>
+      <button id="clear" aria-label="Снять выделение">
+        <svg aria-hidden="true"><use href="#cross"/></svg>
+      </button>
+    </aside>
+    <footer hidden>
+      <div id="catalog" role="group" aria-label="Строительство">
+        <button id="filter" aria-label="Стихии" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+          <span>Стихии</span>
+        </button>
+        <div id="cards"></div>
+        <div id="tip" hidden><b></b><span></span></div>
+        <div id="filters" hidden></div>
+      </div>
+      <section id="panel" aria-label="Выбор башни" hidden>
+        <img alt="" />
+        <div class="details" aria-live="polite">
+          <div><b id="name"></b> <b id="level"></b> <span id="cell"></span> <span id="radius"></span></div>
+          <div id="hint"></div>
+        </div>
+        <button id="upgrade" hidden><span>Улучшить</span><i class="coin"></i><b></b></button>
+        <span id="quick-build" hidden><span>Клик для постройки</span> <i class="coin"></i><b></b></span>
+        <button id="action"><span></span><i class="coin"></i><b></b></button>
+        <button id="cancel" aria-label="Отменить"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+      </section>
+    </footer>
+    <dialog id="viewer" aria-label="Просмотр башен"></dialog>
+    <dialog id="summary" aria-labelledby="outcome">
+      <img src="./crystal.svg" alt="" width="42" />
+      <h2 id="outcome"></h2>
+      <div id="recap"></div>
+      <div class="totals">
+        <span>Уничтожено<b id="kills"></b></span>
+        <span>Прорывы<b id="breaches"></b></span>
+        <span>Здоровье ворот<b id="remaining"></b></span>
+      </div>
+      <div class="prize">Заработано <i class="coin"></i><b id="reward"></b></div>
+      <button id="restart">Ещё раз</button>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

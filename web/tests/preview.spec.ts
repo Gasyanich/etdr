@@ -7,7 +7,7 @@ test('load, switch and rotate towers', async ({ page }, testInfo) => {
     if (message.type() === 'error') errors.push(message.text())
   })
 
-  await page.goto('./')
+  await page.goto('./towers.html')
   const title = page.getByRole('heading')
   const canvas = page.locator('canvas')
   await expect(title).toHaveText('Источник', { timeout: 15_000 })

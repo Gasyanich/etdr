@@ -13,7 +13,11 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 720 } } },
-    { name: 'phone', use: { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true } },
+    {
+      name: 'phone',
+      testIgnore: ['**/geometry.spec.ts', '**/rules.spec.ts', '**/battle.spec.ts', '**/balance.spec.ts'],
+      use: { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true },
+    },
   ],
   webServer: {
     command: preview ? 'npm run preview' : 'npm run dev',
