@@ -11,3 +11,9 @@
 *.rbxl.lock
 *.rbxlx.lock
 /build/
+
+# Web
+node_modules/
+/dist/
+/test-results/
+/playwright-report/
