@@ -2,6 +2,7 @@
 local Storage = game:GetService("ReplicatedStorage")
 local Map = require(Storage.Shared.GreenValley)
 local Contracts = require(Storage.Shared.Contracts)
+local Particles = require(script.Parent:WaitForChild("Particles"))
 
 local Art = {}
 local rgb, v = Color3.fromRGB, Vector3.new
@@ -29,11 +30,14 @@ function Art.position(distance: number): Vector3
 	return v(x, 0.6, z)
 end
 
+local enemyScale: {[string]: number} = {Goblin = 1.36, Rider = 1.19, Ogre = 1.21, Troll = 1.24}
+
 function Art.clone(parent: Instance, kind: string, name: string, cf: CFrame): Model
 	local clone = (Storage.Models[kind] :: Model):Clone()
 	clone.Name = name
-	if Map.cellSize ~= 8 then
-		clone:ScaleTo(Map.cellSize / 8)
+	local scale = (enemyScale[kind] or 1) * Map.cellSize / 8
+	if scale ~= 1 then
+		clone:ScaleTo(scale)
 	end
 	clone:PivotTo(cf)
 	clone.Parent = parent
@@ -42,8 +46,13 @@ end
 
 function Art.tower(parent: Instance, kind: Contracts.TowerKind, name: string, cell: Contracts.Cell): Model
 	local x, z = Map.toWorld(cell.x, cell.y)
-	local angle = if kind == "Catapult" then math.rad(70) else 0
+	local angle = if kind == "Catapult" then math.rad(90) else 0
 	return Art.clone(parent, kind, name, CFrame.new(x, 0, z) * CFrame.Angles(0, angle, 0))
+end
+
+function Art.muzzle(model: Model): Vector3
+	local muzzle = assert(model.PrimaryPart):FindFirstChild("Muzzle") :: Attachment
+	return muzzle.WorldPosition
 end
 
 function Art.level(model: Model, tower: Contracts.Tower)
@@ -53,6 +62,22 @@ function Art.level(model: Model, tower: Contracts.Tower)
 	end
 	model:SetAttribute("Level", level)
 	local color = Art.colors[tower.kind]
+	local root = assert(model.PrimaryPart)
+	if not root:FindFirstChild("Muzzle") then
+		local mount = Instance.new("Attachment")
+		mount.Name = "Muzzle"
+		local height = model:GetExtentsSize().Y
+		mount.Position = if tower.kind == "Catapult" then v(0, height - 1, -2.35)
+			else v(0, height * 0.79, 0)
+		mount.Parent = root
+		local style = if color == water then "Spray" elseif color == ice then "Frost" else "Embers"
+		Particles.emit(root, mount.Position, style, if style == "Spray" then 12 else 5, 1.45)
+		if tower.kind == "Brazier" then
+			Particles.emit(root, mount.Position - v(0, 1, 0), "Flame", 15, 4)
+		elseif tower.kind == "Obelisk" then
+			Particles.emit(root, mount.Position, "Flame", 8, 2.6)
+		end
+	end
 	-- Светящиеся спутники по бокам оставляют открытым силуэт самой башни.
 	local pos = model:GetPivot().Position
 	for i = 2, level do

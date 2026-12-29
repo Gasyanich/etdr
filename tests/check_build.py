@@ -30,6 +30,8 @@ for path, kind in [
     ("StarterPlayer/StarterPlayerScripts/Client/Markers", "ModuleScript"),
     ("StarterPlayer/StarterPlayerScripts/Client/RoadArt", "ModuleScript"),
     ("StarterPlayer/StarterPlayerScripts/Client/CombatArt", "ModuleScript"),
+    ("StarterPlayer/StarterPlayerScripts/Client/Particles", "ModuleScript"),
+    ("StarterPlayer/StarterPlayerScripts/Client/Audio", "ModuleScript"),
     ("ReplicatedStorage/Shared/Playback", "ModuleScript"),
     ("ReplicatedStorage/Shared/Controls", "ModuleScript"),
     ("ReplicatedStorage/Shared/Gestures", "ModuleScript"),
@@ -62,6 +64,11 @@ for kind in ["Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier", "G
     model = item(f"ReplicatedStorage/Models/{kind}", "Model")
     pivot = item(f"ReplicatedStorage/Models/{kind}/Root", "Part")
     assert model.findtext("Properties/Ref[@name='PrimaryPart']") == pivot.get("referent"), kind
+    if kind in {"Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier"}:
+        sculpture = item(f"ReplicatedStorage/Models/{kind}/Sculpture", "MeshPart")
+        for axis in "XYZ":
+            initial = sculpture.findtext(f"Properties/Vector3[@name='InitialSize']/{axis}", "0")
+            assert float(initial) > 0, (kind, "InitialSize", axis)
 
 valley = item("Workspace/Maps/GreenValley", "Model")
 item("ServerStorage/Maps/ReactionLab", "Model")

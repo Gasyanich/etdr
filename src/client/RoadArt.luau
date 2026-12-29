@@ -3,9 +3,19 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Contracts = require(Shared.Contracts)
 local Map = require(Shared.GreenValley)
 local Art = require(script.Parent:WaitForChild("WorldArt"))
+local Particles = require(script.Parent:WaitForChild("Particles"))
 
 local rgb, v = Color3.fromRGB, Vector3.new
 type Layer = {layer: Folder, tile: Contracts.RoadView, update: (number) -> ()}
+
+-- У Ball видимый диаметр ограничен самой короткой осью детали.
+local function oval(parent: Folder, name: string, cf: CFrame, size: Vector3, color: Color3): Part
+	local part = Art.part(parent, name, cf, size, color)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
 
 local function draw(folder: Folder, i: number, tile: Contracts.RoadView, delay: number): Layer
 	local layer = Instance.new("Folder")
@@ -15,24 +25,37 @@ local function draw(folder: Folder, i: number, tile: Contracts.RoadView, delay: 
 	local pattern = center * CFrame.Angles(0, math.pi / 2 * (i % 4), 0)
 	local ripples: {Part} = {}
 	local cracks: {Part} = {}
-	local steam: {Part} = {}
 	if tile.surface ~= "Dry" or tile.heated then
-		local color = if tile.surface == "Ice" then rgb(157, 241, 252)
-			elseif tile.surface == "Water" then rgb(20, 149, 246) else rgb(255, 101, 34)
-		local surface = Art.part(layer, tile.surface, center * CFrame.new(0, -0.035, 0), v(7.84, 0.07, 7.84), color)
-		surface.Material = Enum.Material.SmoothPlastic
-		surface.Transparency = if tile.surface == "Dry" then 0.25 else 0.1
+		local color = if tile.surface == "Ice" then rgb(143, 226, 255)
+			elseif tile.surface == "Water" then rgb(12, 144, 227) else rgb(203, 73, 21)
+		local surface = Art.part(layer, tile.surface, center * CFrame.new(0, -0.035, 0), v(8, 0.07, 8), color)
+		surface.Material = if tile.surface == "Dry" then Enum.Material.CrackedLava else Enum.Material.Ice
+		surface.Transparency = if tile.surface == "Dry" then 0.28 else 0.12
+		if tile.surface == "Water" then
+			-- Светлая кайма только по открытым берегам, без сетки поперёк лужи.
+			local cell = Map.path[i]
+			for _, side in {{1, 0}, {-1, 0}, {0, 1}, {0, -1}} do
+				local x, z = side[1], side[2]
+				local symbol = Map.tile(cell.x + x, cell.y + z)
+				if not symbol or not string.find("#=SB", symbol, 1, true) then
+					local cf = center * CFrame.new(3.82*x, 0.04, 3.82*z)
+					local foam = oval(layer, "Foam", cf, v(0.35+7.6*math.abs(z), 0.07,
+						0.35+7.6*math.abs(x)), rgb(109, 238, 250))
+					foam.Transparency = 0.28
+				end
+			end
+		end
 	end
 	if tile.surface == "Water" then
 		for j = 1, 3 do
-			local p = Art.part(layer, "Ripple", pattern, v(if j == 2 then 3 else 1.8, 0.06, 0.4), rgb(154, 253, 255), Enum.PartType.Ball)
+			local p = oval(layer, "Ripple", center, v(if j == 2 then 3.6 else 2.2, 0.06, 0.32), rgb(154, 253, 255))
 			table.insert(ripples, p)
 		end
 	elseif tile.surface == "Ice" then
 		local function crack(x: number, z: number, dx: number, dz: number)
 			local length = math.sqrt(dx * dx + dz * dz)
 			local cf = pattern * CFrame.new(x + dx/2, 0.045, z + dz/2) * CFrame.Angles(0, -math.atan2(dz, dx), 0)
-			local p = Art.part(layer, "Crack", cf, v(length + 0.17, 0.06, 0.42), rgb(62, 115, 193))
+			local p = Art.part(layer, "Crack", cf, v(length + 0.12, 0.06, 0.27), rgb(62, 115, 193))
 			p.Material = Enum.Material.SmoothPlastic
 			table.insert(cracks, p)
 		end
@@ -40,32 +63,36 @@ local function draw(folder: Folder, i: number, tile: Contracts.RoadView, delay: 
 		crack(0.1, -0.8, -0.75, 2.3)
 		crack(-0.65, 1.5, 3.75, 1.95)
 		crack(0.1, -0.8, 2.65, -2.6)
-		Art.part(layer, "Glint", pattern * CFrame.new(-2.2, 0.05, 2) * CFrame.Angles(0, 0.78, 0),
+		crack(1.42, -2.1, 1.45, 0.15)
+		crack(-0.65, 1.5, -1.65, 0.35)
+		local glint = Art.part(layer, "Glint", pattern * CFrame.new(-2.2, 0.05, 2) * CFrame.Angles(0, 0.78, 0),
 			v(1.05, 0.08, 1.05), rgb(245, 255, 255))
+		Particles.emit(glint, Vector3.zero, "Frost", 1.2, 1.8)
 	end
 	if tile.heated then
 		for _, sign in {-1, 1} do
-			local cf = pattern * CFrame.new(2 * sign, 0.06, 2.25 * sign) * CFrame.Angles(0, 0.75, 0)
-			Art.part(layer, "Heat", cf, v(1.7, 0.08, 1.7), rgb(255, 68, 18))
-			Art.part(layer, "Ember", cf * CFrame.new(0, 0.05, 0), v(1, 0.06, 1), rgb(255, 222, 42))
+			local cf = pattern * CFrame.new((1.5 + math.sin(i)*0.8) * sign, 0.06, 2.25 * sign)
+				* CFrame.Angles(0, i + sign, 0)
+			local heat = oval(layer, "Heat", cf, v(2.1, 0.08, 0.34), rgb(255, 117, 18))
+			Particles.emit(heat, Vector3.zero, "Embers", 3, 1.25)
+			if tile.surface == "Dry" then
+				Particles.emit(heat, Vector3.zero, "Flame", 14, 3.2)
+			end
 		end
 	end
 	if tile.steam then
-		for j = 1, 3 do
-			local p = Art.part(layer, "Steam", center, Vector3.one * (if j == 2 then 3.6 else 2.75),
-				rgb(250, 249, 255), Enum.PartType.Ball)
-			p.Material, p.Transparency = Enum.Material.SmoothPlastic, 0.34
-			table.insert(steam, p)
-		end
+		local vent = Art.part(layer, "Steam", center, Vector3.one, rgb(255, 255, 255))
+		vent.Transparency = 1
+		Particles.emit(vent, v(0, 1.6, -1.6), "Steam", 7, 8):Emit(4)
 	end
 	local function update(seconds: number)
 		delay -= seconds
 		local phase = i * 2.3 - delay * 3.5
 		for j, p in ripples do
-			p.CFrame = pattern * CFrame.new(math.sin(phase + j * 2) * 1.5, 0.07, (j - 2) * 2.4)
-		end
-		for j, p in steam do
-			p.Position = center.Position + v((j-2) * 1.75, (if j == 2 then 3 else 2.2) + math.sin(phase + j)*0.45, -1)
+			local wave = phase * 0.58 + j * 2
+			p.CFrame = center * CFrame.new(math.sin(wave) * 1.5, 0.07, (j - 2) * 2.2 + 0.55*math.cos(wave))
+				* CFrame.Angles(0, 0.25 * math.sin(wave), 0)
+			p.Transparency = 0.42 + 0.35 * math.cos(wave)
 		end
 		if #cracks > 0 then
 			for _, p in cracks do

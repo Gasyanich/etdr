@@ -41,11 +41,52 @@ def check_spring():
     print("Spring.glb", len(faces) // 3, "треугольников")
 
 
+def check_tower(name, parts, primary):
+    root, mesh = parts
+    assert root.get("class") == "Part" and primary == root.get("referent")
+    assert root.findtext("Properties/string[@name='Name']") == "Root"
+    assert root.findtext("Properties/float[@name='Transparency']") == "1"
+    assert mesh.get("class") == "MeshPart"
+    for part in parts:
+        assert not part.findall("Item")
+        assert part.findtext("Properties/bool[@name='Anchored']") == "true"
+        for key in ("CanCollide", "CanTouch", "CanQuery"):
+            assert part.findtext(f"Properties/bool[@name='{key}']") == "false"
+    for key in ("MeshContent", "TextureContent"):
+        uri = mesh.findtext(f"Properties/Content[@name='{key}']/uri")
+        assert uri.startswith("rbxassetid://") and uri[13:].isdigit(), name
+    size = [float(node.text) for node in mesh.find("Properties/Vector3[@name='size']")]
+    assert max(size[0], size[2]) < 7.8 and 7.5 <= size[1] <= 12, name
+    for part, y in ((root, 0), (mesh, size[1] / 2)):
+        frame = [float(node.text) for node in part.find("Properties/CoordinateFrame")]
+        assert math.dist(frame, [0, y, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]) < 1e-4
+    data = (ASSETS / "Valley" / (name + ".glb")).read_bytes()
+    length = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20+length])
+    mesh_data, = doc["meshes"]
+    primitive, = mesh_data["primitives"]
+    pos = doc["accessors"][primitive["attributes"]["POSITION"]]
+    assert abs(pos["min"][1]) < 1e-5
+    extent = [(b-a)/0.28 for a, b in zip(pos["min"], pos["max"])]
+    assert math.dist(extent, size) < 0.001
+    # Без InitialSize в rbxlx Studio видит MeshSize = 0, модель не помещается в карточке.
+    initial = mesh.find("Properties/Vector3[@name='InitialSize']")
+    assert initial is not None, name
+    native = [float(node.text) / 0.28 for node in initial]
+    assert math.dist(native, size) < 0.001, name
+    triangles = doc["accessors"][primitive["indices"]]["count"] // 3
+    assert 0 < triangles <= 20000 and doc["images"][0]["mimeType"] == "image/png"
+    print(name, triangles, "треугольников, высота", size[1])
+
+
 def check_model(model):
     name = model.findtext('Properties/string[@name="Name"]')
     primary = model.findtext('Properties/Ref[@name="PrimaryPart"]')
     bottom, top = math.inf, 0
     parts = model.findall("Item")
+    if name in {"Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier"}:
+        check_tower(name, parts, primary)
+        return name
     assert 5 < len(parts) <= 36, name
     for part in parts:
         assert part.get("class") == "Part" and not part.findall("Item")

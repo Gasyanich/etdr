@@ -11,6 +11,11 @@ local function group(name: string)
 end
 
 type Parts = { string }
+local materials: {[string]: string} = {
+	Meadow = "Grass", Sand = "Sand", Granite = "Slate", Sunlit = "Slate", Chip = "Slate",
+	Plank = "WoodPlanks", Rail = "Wood", Post = "Wood", Trunk = "Wood",
+	Current = "Ice", Shallows = "Ice", Fall = "Ice",
+}
 local function part(parent: Parts, name: string, color: number, x: number, y: number, z: number,
 	w: number, h: number, d: number, angle: number?, shape: string?)
 	local c, s = math.cos(angle or 0), math.sin(angle or 0)
@@ -24,9 +29,9 @@ local function part(parent: Parts, name: string, color: number, x: number, y: nu
 	local b = color % 256 / 255
 	table.insert(parent, format(
 		'{"Name":"%s","ClassName":"Part","Properties":{"Anchored":true,"CanCollide":false,"CanTouch":false,"CanQuery":false,'
-		.. '"CastShadow":%s,"Material":"SmoothPlastic","Color":[%.5f,%.5f,%.5f],"Shape":"%s",'
+		.. '"CastShadow":%s,"Material":"%s","Color":[%.5f,%.5f,%.5f],"Shape":"%s",'
 		.. '"Size":[%.3f,%.3f,%.3f],"CFrame":[%.3f,%.3f,%.3f,%s]}}',
-		name, tostring(y > 1), r, g, b, shape or "Block", w, h, d, x, y, z, rotation))
+		name, tostring(y > 1), materials[name] or "SmoothPlastic", r, g, b, shape or "Block", w, h, d, x, y, z, rotation))
 end
 
 local function disc(parent: Parts, name: string, color: number, x: number, top: number, z: number, size: number, depth: number)

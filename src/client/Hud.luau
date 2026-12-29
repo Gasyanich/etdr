@@ -81,8 +81,10 @@ local function icon(parent: GuiObject, kind: Contracts.TowerKind)
 	model.Parent = viewport
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 31
-	local center = model:GetBoundingBox().Position
-	camera.CFrame = CFrame.lookAt(center + Vector3.new(6, 8, 13), center)
+	local frame, size = model:GetBoundingBox()
+	local center = frame.Position
+	local distance = math.max(size.Y, size.X, size.Z) * 2.12
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(6, 8, 13).Unit * distance, center)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	viewport.Parent = parent

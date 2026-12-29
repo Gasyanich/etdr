@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 local Input = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
+local ContentProvider = game:GetService("ContentProvider")
+local Lighting = game:GetService("Lighting")
 
 playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 GuiService.TouchControlsEnabled = false
@@ -16,14 +18,26 @@ local shared = Storage:WaitForChild("Shared")
 for _, name in { "Contracts", "Clock", "Playback", "GreenValley", "TowerConfig", "WaveConfig", "EconomyConfig", "Economy", "Range", "Controls", "Gestures" } do
 	shared:WaitForChild(name)
 end
+local Catalog = require(Storage.Shared.TowerConfig)
 local models = Storage:WaitForChild("Models")
-for _, kind in { "Spring", "Geyser", "Crystal", "Catapult", "Obelisk", "Brazier", "Goblin", "Rider", "Ogre", "Troll" } do
+local sculptures: {Instance} = {}
+for _, kind in Catalog.order do
+	local model = models:WaitForChild(kind)
+	model:WaitForChild("Root")
+	table.insert(sculptures, model:WaitForChild("Sculpture"))
+end
+for _, kind in { "Goblin", "Rider", "Ogre", "Troll" } do
 	models:WaitForChild(kind):WaitForChild("Root")
 end
+-- Не задерживаем появление карты, пока загружаются модели.
+local preload = task.spawn(function()
+	ContentProvider:PreloadAsync(sculptures)
+end)
+local exposure = Lighting.ExposureCompensation
+Lighting.ExposureCompensation = -0.55
 local Controls = require(Storage.Shared.Controls)
 local Gestures = require(Storage.Shared.Gestures)
 local Contracts = require(Storage.Shared.Contracts)
-local Catalog = require(Storage.Shared.TowerConfig)
 
 local mountWorld = require(script.Parent:WaitForChild("World"))
 local mountHud = require(script.Parent:WaitForChild("Hud"))
@@ -148,6 +162,10 @@ table.insert(connections, GuiService.MenuOpened:Connect(resetInput))
 table.insert(connections, RunService.PreRender:Connect(camera.update))
 table.insert(connections, remote.OnClientEvent:Connect(receive))
 script.Destroying:Connect(function()
+	if coroutine.status(preload) == "suspended" then
+		task.cancel(preload)
+	end
+	Lighting.ExposureCompensation = exposure
 	for _, connection in connections do
 		connection:Disconnect()
 	end

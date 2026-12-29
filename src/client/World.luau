@@ -11,7 +11,7 @@ local mountCombat = require(script.Parent:WaitForChild("CombatArt"))
 
 type Enemy = {
 	model: Model,
-	from: number, to: number, distance: number, attack: number,
+	from: number, to: number, distance: number, attack: number, hit: number,
 }
 
 local function mount(field: Frame)
@@ -26,6 +26,13 @@ local function mount(field: Frame)
 	local road = mountRoad(folder)
 	local combat = mountCombat(folder)
 	local time = Playback.new()
+	local paused = false
+	local function recoil(id: number)
+		local enemy = enemies[id]
+		if enemy then
+			enemy.hit = 1
+		end
+	end
 
 	local function update(seconds: number)
 		local dt = seconds * time.speed
@@ -38,9 +45,11 @@ local function mount(field: Frame)
 			local facing = Art.position(d + 0.18) - Art.position(d - 0.18)
 			local stride = if d < #Map.path - 1 then math.sin(d * 10) else 0
 			enemy.attack = math.max(0, enemy.attack - dt / 0.46)
+			enemy.hit = math.max(0, enemy.hit - dt / 0.21)
 			local swing = math.sin(math.pi * enemy.attack)
+			local kick = math.sin(math.pi * enemy.hit) * 0.2
 			local cf = CFrame.lookAlong(pos, facing) * CFrame.new(0, math.abs(stride) * 0.29, -swing * 1.6)
-			enemy.model:PivotTo(cf * CFrame.Angles(-swing * 0.44, 0, stride * 0.075))
+			enemy.model:PivotTo(cf * CFrame.Angles(kick - swing * 0.44, 0, stride * 0.075))
 		end
 		combat.update(dt, time.flightTick, targets)
 		road.update(dt)
@@ -57,7 +66,15 @@ local function mount(field: Frame)
 			keep[tower.id] = true
 		end
 		road.render(snapshot)
-		combat.render(snapshot, towers)
+		combat.render(snapshot, towers, recoil)
+		if paused or snapshot.paused then
+			for _, item in folder:GetDescendants() do
+				if item:IsA("ParticleEmitter") then
+					item.TimeScale = if snapshot.paused then 0 else 1
+				end
+			end
+		end
+		paused = snapshot.paused
 		for id, model in towers do
 			if not keep[id] then
 				model:Destroy()
@@ -72,7 +89,7 @@ local function mount(field: Frame)
 				local model = Art.clone(folder, view.kind, "Enemy" .. view.id, CFrame.new(Art.position(view.distance)))
 				enemy = {
 					model = model,
-					distance = view.distance, from = view.distance, to = view.distance, attack = 0,
+					distance = view.distance, from = view.distance, to = view.distance, attack = 0, hit = 0,
 				}
 				enemies[view.id] = enemy
 			end

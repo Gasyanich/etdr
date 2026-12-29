@@ -61,7 +61,7 @@ local function mount(field: Frame)
 		local a = cam:WorldToScreenPoint(focus)
 		local b = cam:WorldToScreenPoint(focus + Vector3.xAxis * 100)
 		local focal = (b.X - a.X) * 2
-		local fit = math.max(220 / size.X, 71 / size.Y) * focal + 16
+		local fit = math.max(214 / size.X, 64 / size.Y) * focal + 14
 		local nearest = math.max(46, 26 / size.Y * focal)
 		distance = math.max(nearest, fit / zoom)
 		zoom = fit / distance
