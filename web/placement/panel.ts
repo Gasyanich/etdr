@@ -1,15 +1,11 @@
 import { tile, type Cell } from '../map/crystalDepths'
 import { catalog, kinds, nextLevel, stats, type Kind, type Tower } from './rules'
+import { combination, elements, glyph, type School } from './guide'
 import type { Match } from '../battle/match'
 
 const names: Record<string, string> = {
   S: 'Шахта', B: 'Ворота', '#': 'Дорога', '=': 'Мост', '.': 'Площадка', '~': 'Разлом', '^': 'Скалы',
 }
-const tips = {
-  Вода: ['Гейзер + Катапульта', 'Мокрые враги получают больше урона от глыб и следующих ударов воды.'],
-  Лёд: ['Источник + Катапульта', 'Если глыба попадает во врага в воде, замерзает вся лужа.'],
-  Огонь: ['Жаровня + Обелиск', 'Обелиск сильнее бьёт согретых врагов. Жар растапливает лёд.'],
-} as const
 
 export type Selection = { cell?: Cell; tower?: Tower; ghost?: Tower; invalid: boolean; following: boolean }
 
@@ -57,7 +53,7 @@ export function mountPanel(game: Match, icons: Map<Kind, string>,
   const numerals = ['', 'I', 'II', 'III']
   const info = document.querySelector('aside')!
   const label = document.querySelector('output')!
-  let element: 'Все' | keyof typeof tips = 'Все'
+  let element: 'Все' | School = 'Все'
   let choice: Kind | undefined
   let following = false
   let cell: Cell | undefined
@@ -89,10 +85,11 @@ export function mountPanel(game: Match, icons: Map<Kind, string>,
       const { name, element, levels } = catalog[kind]
       const current = tower ? stats(tower) : levels[0]
       const next = !choice && placed ? nextLevel(placed) : undefined
-      panel.dataset.element = element
       panel.classList.toggle('invalid', !!reason)
       const image = panel.querySelector('img')!
       if (image.dataset.icon !== kind) {
+        panel.dataset.element = element
+        panel.querySelector('#school')!.innerHTML = glyph(element) + element
         image.dataset.icon = kind
         image.src = icons.get(kind)!
       }
@@ -101,7 +98,7 @@ export function mountPanel(game: Match, icons: Map<Kind, string>,
       panel.querySelector('#cell')!.textContent = cell ? `(${cell.x}, ${cell.y})` : ''
       panel.querySelector('#radius')!.textContent = `Радиус ${current.radius}`
       panel.querySelector('#hint')!.textContent = reason ? `⚠ ${reason}` :
-        !cell ? (following ? 'Наведите на клетку · Esc для отмены' : 'Выберите клетку на карте') : sale ?
+        !cell ? current.hint + (following ? ' · Наведите на клетку' : ' · Коснитесь клетки') : sale ?
           (game.phase === 'preparation' ? 'Вернётся полная стоимость' : 'Вернётся 75% стоимости') :
           next && placed ? numerals[placed.level + 1] + ' · ' + next.hint : current.hint
       upgrade.hidden = !next
@@ -150,7 +147,9 @@ export function mountPanel(game: Match, icons: Map<Kind, string>,
     card.className = 'card'
     card.dataset.element = element
     card.dataset.kind = kind
-    card.innerHTML = `<img alt="" draggable="false"><span><b>${name}</b>
+    card.title = `${name} · ${element} — ${levels[0].hint}`
+    card.setAttribute('aria-label', `${name}, ${element}, ${price} монет`)
+    card.innerHTML = `${glyph(element)}<img alt="" draggable="false"><span><b>${name}</b>
       <small><i class="coin"></i>${price}</small></span>`
     card.querySelector('img')!.src = icons.get(kind)!
     card.addEventListener('click', event => {
@@ -166,19 +165,22 @@ export function mountPanel(game: Match, icons: Map<Kind, string>,
     filters.hidden = !open
     tip.hidden = open || element === 'Все'
     if (element !== 'Все') {
-      tip.querySelector('b')!.textContent = tips[element][0]
-      tip.querySelector('span')!.textContent = tips[element][1]
+      const { pair, hint } = combination(element)
+      tip.dataset.element = element
+      tip.querySelector('b')!.textContent = pair
+      tip.querySelector('span')!.textContent = hint
     }
     filter.querySelector('span')!.textContent = open ? 'Назад' : element === 'Все' ? 'Стихии' : element
     for (const button of filters.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.filter === element))
     }
   }
-  for (const name of ['Все', 'Вода', 'Лёд', 'Огонь'] as const) {
+  for (const name of ['Все', ...Object.values(elements)] as const) {
     const button = document.createElement('button')
     const count = kinds.filter(kind => name === 'Все' || catalog[kind].element === name).length
     button.dataset.filter = name
-    button.innerHTML = `${name}<small>${count}</small>`
+    button.dataset.element = name
+    button.innerHTML = `${name === 'Все' ? '' : glyph(name)}<span>${name} <small>${count}</small></span>`
     button.addEventListener('click', () => {
       element = name
       showFilters(false)

@@ -1,4 +1,4 @@
-import theme from '../../assets/Valley/Valley.mp3'
+import theme from '../../assets/Sanctum/Sanctum.mp3'
 import { createSounds } from './sounds'
 import type { Match } from './match'
 
@@ -11,7 +11,7 @@ function createMix(signal: AbortSignal) {
   music.loop = true
   const master = context.createGain()
   const level = context.createGain()
-  level.gain.value = 0.19
+  level.gain.value = 0.48
   master.connect(context.destination)
   context.createMediaElementSource(music).connect(level).connect(master)
   const hits = createSounds(context, master, signal)
@@ -27,7 +27,7 @@ function createMix(signal: AbortSignal) {
     get playing() { return !music.paused && context.state === 'running' },
     sync(audible: boolean, paused: boolean) {
       master.gain.value = audible ? 1 : 0
-      level.gain.setTargetAtTime(paused ? 0.07 : 0.19, context.currentTime, 0.04)
+      level.gain.setTargetAtTime(paused ? 0.17 : 0.48, context.currentTime, 0.04)
       if (!audible) {
         music.pause()
         return

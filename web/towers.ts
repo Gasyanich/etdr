@@ -1,30 +1,41 @@
 import './towers.css'
-import water from '../assets/Depths/Water.glb?url'
-import ice from '../assets/Depths/Ice.glb?url'
-import fire from '../assets/Depths/Fire.glb?url'
 import { createPreview } from './scene'
-
-const towers = [
-  { element: 'water', name: 'Источник', url: water },
-  { element: 'ice', name: 'Ледяная катапульта', url: ice },
-  { element: 'fire', name: 'Жаровня', url: fire },
-]
+import { catalog, kinds } from './placement/rules'
+import { combination, glyph } from './placement/guide'
 
 async function start() {
   const canvas = document.querySelector('canvas')!
   const title = document.querySelector('h1')!
-  const preview = await createPreview(canvas, towers.map(tower => tower.url))
-  const buttons = towers.map(({ element }) =>
-    document.querySelector<HTMLButtonElement>(`[data-element="${element}"]`)!)
+  const nav = document.querySelector('nav')!
+  const buttons = kinds.map(kind => {
+    const { name, element } = catalog[kind]
+    const button = document.createElement('button')
+    button.disabled = true
+    button.dataset.kind = kind
+    button.dataset.element = element
+    button.innerHTML = glyph(element) + name
+    button.setAttribute('aria-label', name + ' · ' + element)
+    nav.append(button)
+    return button
+  })
+  const preview = await createPreview(canvas, kinds)
   const events = new AbortController()
   const { signal } = events
 
   function select(index: number) {
     const button = buttons[index]!
-    const accent = getComputedStyle(button).getPropertyValue('--color').trim()
+    const accent = getComputedStyle(button).getPropertyValue('--tint').trim()
     preview.show(index, accent)
     document.body.style.setProperty('--accent', accent)
-    title.textContent = towers[index]!.name
+    const kind = kinds[index]!
+    const { element, name, levels } = catalog[kind]
+    const { pair, hint } = combination(element, kind)
+    title.textContent = name
+    document.querySelector('#element')!.innerHTML = glyph(element) + element + ' · Радиус ' + levels[0].radius
+    document.querySelector('ol')!.innerHTML = levels.map(({ price, hint }, i) =>
+      `<li><b>${'I'.repeat(i + 1)}</b><span>${hint}</span><small>${price}</small></li>`).join('')
+    document.querySelector('#pair')!.textContent = pair
+    document.querySelector('#reaction')!.textContent = hint
     buttons.forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)))
   }
   buttons.forEach((button, index) => {

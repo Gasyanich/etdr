@@ -1,27 +1,15 @@
 import { expect, test } from '@playwright/test'
 import { Match } from '../battle/match'
-import type { Kind, Tower } from '../placement/rules'
+import { enemyStats, ticksPerSecond as hz, waves } from '../battle/waves'
+import type { Tower } from '../placement/rules'
+import { checkpoints, classic, combined, combinedCheckpoints, type Order, type Plan } from './defense'
 
-// Все варианты начинают с пустой карты. К следующей покупке приходим с фактическим балансом.
-function place(game: Match, kind: Kind, x: number, y: number) {
-  const tower: Tower = { kind, cell: { x, y }, level: 1 }
-  expect(game.build(tower), kind + ' (' + x + ', ' + y + ')').toBe(true)
-  return tower
-}
-
-function prepare(game: Match, wave: number) {
-  switch (wave) {
-    case 1:
-      place(game, 'Geyser', 5, 6)
-      expect(game.upgrade(place(game, 'Catapult', 7, 6), 1)).toBe(true)
-      break
-    case 2: place(game, 'Spring', 5, 5); break
-    case 3: place(game, 'Catapult', 8, 6); break
-    case 4: place(game, 'Catapult', 7, 7); break
-    case 5:
-      place(game, 'Obelisk', 30, 15)
-      place(game, 'Brazier', 28, 16)
-  }
+function buy(game: Match, [kind, x, y, level = 1]: Order) {
+  const cell = { x, y }
+  const tower: Tower = game.at(cell) ?? { kind, cell, level: 1 }
+  if (!game.at(cell)) expect(game.build(tower), kind + ' (' + x + ', ' + y + ')').toBe(true)
+  expect(tower.kind).toBe(kind)
+  while (tower.level < level) expect(game.upgrade(tower, tower.level)).toBe(true)
 }
 
 function frameUntil(game: Match, stop: () => boolean) {
@@ -29,58 +17,83 @@ function frameUntil(game: Match, stop: () => boolean) {
   expect(stop(), 'tick ' + game.tick).toBe(true)
 }
 
-type Changes = Partial<Record<number, (game: Match) => void>>
-
-function playTo(wave: number, speed: 1 | 2, changes: Changes = {}) {
+// Начинаем с пустой карты. К следующей покупке приходим с фактическим балансом.
+function play(plan: Plan, speed: 1 | 2, beforeLast?: (game: Match) => void) {
   const game = new Match()
   game.speed = speed
   const breaks = []
-  for (let n = 1; n <= wave; n++) {
-    if (n > 1) {
+  for (const [i, orders] of plan.entries()) {
+    if (i > 0) {
       frameUntil(game, () => game.phase === 'break')
-      breaks.push([game.tick, game.gateHp, game.coins])
+      breaks.push([game.tick, game.coins])
     }
-    const buy = changes[n] ?? prepare
-    buy(game, n)
-    if (n === 1) game.start()
-    else frameUntil(game, () => game.wave === n)
+    for (const order of orders) buy(game, order)
+    if (i === plan.length - 1) beforeLast?.(game)
+    if (i === 0) game.start()
+    else frameUntil(game, () => game.wave === i + 1)
   }
   return { game, breaks }
 }
 
-test('the reference route matches every wave boundary at 60 fps, ×1 and ×2', () => {
+test('ten waves, one final boss and a unique spawn time for each enemy', () => {
+  expect(waves).toHaveLength(10)
+  expect(waves.flat().filter(e => e.kind === 'Troll')).toHaveLength(1)
+  expect(waves.at(-1)!.at(-1)!.kind).toBe('Troll')
+  for (const schedule of waves) {
+    expect(schedule[0]!.tick).toBe(0)
+    expect(schedule.every((entry, i) => !i || entry.tick > schedule[i - 1]!.tick)).toBe(true)
+  }
+  expect(waves.map((schedule, index) => schedule.reduce((hp, spawn) =>
+    hp + enemyStats(spawn.kind, index + 1).hp, 0))).toEqual([
+      240, 1600, 2880, 6960, 7680, 19360, 16800, 31864, 40260, 29338,
+    ])
+})
+
+test('three and six elements both clear the level in 15–20 game minutes at ×1 and ×2', () => {
   for (const speed of [1, 2] as const) {
-    const { game, breaks } = playTo(5, speed)
-    expect(breaks).toEqual([[241, 100, 108], [652, 100, 148], [933, 100, 148], [1331, 100, 184]])
-    frameUntil(game, () => game.finished)
-    expect(game).toMatchObject({ phase: 'victory', tick: 3258, kills: 35, breaches: 0,
-      gateHits: 0, gateHp: 100, coins: 146, reward: 666 })
-    expect(game.flights).toHaveLength(0)
-    expect(game.restart()).toBe(true)
-    expect(game).toMatchObject({ phase: 'preparation', tick: 0, speed: 1, coins: 300, wave: 1, gateHits: 0 })
-    expect(game.towers).toHaveLength(0)
-    expect(game.road.some(t => t.water || t.ice || t.heated || t.steam)).toBe(false)
+    for (const plan of [classic, combined]) {
+      const { game, breaks } = play(plan, speed)
+      const damage: Record<string, number> = {}
+      while (game.running && game.tick < 20 * 60 * hz) {
+        game.advance(1 / hz / speed)
+        for (const hit of game.impacts) {
+          if (hit.tick === game.tick) damage[hit.attack] = (damage[hit.attack] ?? 0) + hit.damage
+        }
+      }
+      expect(game.tick).toBeGreaterThanOrEqual(15 * 60 * hz)
+      expect(game).toMatchObject({ phase: 'victory', kills: 455, breaches: 0, gateHits: 0, gateHp: 100, reward: 6242 })
+      expect([...breaks, [game.tick, game.coins]]).toEqual(plan === classic ? checkpoints : combinedCheckpoints)
+      if (plan === combined) {
+        for (const attack of ['Storm', 'Tornado', 'Thorn', 'Oil', 'Cloud']) expect(damage[attack]).toBeGreaterThan(0)
+      }
+      expect(game.flights).toHaveLength(0)
+      expect(game.restart()).toBe(true)
+      expect(game).toMatchObject({ phase: 'preparation', tick: 0, speed: 1, coins: 300, wave: 1, gateHits: 0 })
+      expect(game.towers).toHaveLength(0)
+      expect(game.vortices).toHaveLength(0)
+      expect(game.road.some(t => t.water || t.ice || t.heated || t.steam || t.oil || t.charged || t.fire)).toBe(false)
+    }
   }
 })
 
 function siege(speed: 1 | 2) {
-  const { game } = playTo(5, speed, { 5: () => {} })
+  const { game } = play([...classic.slice(0, -1), []], speed)
   frameUntil(game, () => !!game.boss?.nextHit)
-  expect(game).toMatchObject({ tick: 4024, coins: 216, gateHp: 100 })
-  expect(game.boss).toMatchObject({ hp: 44, nextHit: 4064, distance: 110 })
+  expect(game).toMatchObject({ tick: 21382, coins: 2892, gateHp: 100 })
+  expect(game.boss).toMatchObject({ hp: 44, nextHit: 21422, distance: 110 })
   return game
 }
 
-test('siege pauses, repeats every two seconds and awards nothing for a lost wave', () => {
+test('siege repeats every two seconds and awards nothing for a lost wave', () => {
   for (const speed of [1, 2] as const) {
     const game = siege(speed)
     for (let hit = 1; hit <= 7; hit++) {
       frameUntil(game, () => game.gateHits === hit)
-      expect(game.tick).toBe(4024 + 40 * hit)
+      expect(game.tick).toBe(21382 + 40 * hit)
       expect(game.gateHp).toBe(Math.max(0, 100 - 15 * hit))
     }
     game.advance(120)
-    expect(game).toMatchObject({ phase: 'defeat', tick: 4304, gateHits: 7, reward: 556, coins: 216 })
+    expect(game).toMatchObject({ phase: 'defeat', tick: 21662, gateHits: 7, reward: 6132, coins: 2892 })
     expect(game.sell(game.towers[0]!)).toBe(false)
     expect(game.upgrade(game.towers[0]!, 1)).toBe(false)
   }
@@ -90,75 +103,76 @@ test('lethal damage takes priority on the gate hit tick and rebuilding after a h
   for (const speed of [1, 2] as const) {
     for (const hits of [0, 1]) {
       const game = siege(speed)
-      // Первый импульс через шаг после стройки, второй через 30 шагов после первого.
-      frameUntil(game, () => game.tick === (hits ? 4064 : 4033))
+      // Два импульса и две мокрые глыбы. Вторая глыба долетает через 37 шагов после стройки.
+      frameUntil(game, () => game.tick === (hits ? 21422 : 21385))
       game.paused = true
       expect(game.sell(game.at({ x: 7, y: 6 })!, 150)).toBe(true)
-      const catapult = place(game, 'Catapult', 39, 13)
-      place(game, 'Geyser', 39, 15)
-      expect(game.upgrade(catapult, 1)).toBe(true)
+      buy(game, ['Catapult', 39, 13, 2])
+      buy(game, ['Geyser', 39, 15])
       game.advance(10)
       expect(game.boss?.hp).toBe(44)
       game.paused = false
       frameUntil(game, () => game.finished)
-      expect(game).toMatchObject({ phase: 'victory', tick: hits ? 4095 : 4064, gateHits: hits,
-        gateHp: hits ? 85 : 100, kills: 35, reward: 666, coins: 176 })
+      expect(game).toMatchObject({ phase: 'victory', tick: hits ? 21459 : 21422, gateHits: hits,
+        gateHp: hits ? 85 : 100, kills: 455, reward: 6242, coins: 2852 })
     }
   }
 })
 
-// Считаем попадания на шаге их разрешения, пока эффекты видны в журнале.
-function measure(wave: number, changes: Changes) {
-  const { game } = playTo(wave, 1, changes)
-  const coins = game.coins
-  let direct = 0, shards = 0, shardDamage = 0, arrival = 0
-  while (game.phase === 'wave' && game.tick < 6000) {
-    game.advance(0.05)
-    if (game.boss?.nextHit) arrival ||= game.boss.hp
-    for (const hit of game.impacts) {
-      if (hit.tick !== game.tick) continue
-      if (hit.attack === 'Catapult') direct++
-      if (hit.attack === 'Shard') {
-        shards++
-        shardDamage += hit.damage
-      }
-    }
+// Сохраняем купленные катапульты, возвращаем 75% за воду. Заполняем свободные клетки по порядку.
+function dry(game: Match) {
+  for (const tower of game.towers.slice()) {
+    if (tower.kind !== 'Catapult') expect(game.sell(tower)).toBe(true)
   }
-  return { coins, direct, shards, shardDamage, arrival, tick: game.tick, gate: game.gateHp }
+  for (const [x, y] of [
+    [5, 6], [8, 6], [7, 7], [7, 5], [5, 7], [7, 10], [6, 10], [15, 6], [16, 6], [16, 7], [14, 6],
+    [13, 10], [15, 10], [8, 15], [6, 15], [13, 14], [11, 14], [5, 10], [14, 5], [14, 10], [7, 15],
+    [12, 14], [5, 5], [9, 6], [10, 5], [11, 5], [12, 5], [13, 5], [16, 5], [16, 8], [16, 9], [16, 10],
+    [16, 11], [15, 11], [14, 11], [13, 11], [12, 11], [11, 11], [10, 11], [9, 11], [8, 11], [7, 11],
+    [6, 11], [5, 11], [4, 11], [4, 13], [4, 14], [5, 15], [7, 14],
+  ] as const) {
+    if (game.coins < 120) break
+    if (!game.at({ x, y })) buy(game, ['Catapult', x, y])
+  }
 }
 
-test('dry catapults at the bend, including 75% refunds for both water towers', () => {
-  for (const [wave, coins, direct, gate] of [[2, 63, 22, 20], [3, 58, 18, 50], [4, 58, 42, 30], [5, 94, 61, 0]] as const) {
-    const result = measure(wave, { [wave]: game => {
-      for (const tower of game.towers.slice()) {
-        if (tower.kind !== 'Catapult') expect(game.sell(tower)).toBe(true)
-      }
-      for (const [x, y] of [[5, 6], [8, 6], [7, 7], [7, 5]] as const) {
-        if (!game.at({ x, y }) && game.coins >= 120) place(game, 'Catapult', x, y)
-      }
-    } })
-    expect(result).toMatchObject({ coins, direct, gate })
+function separate(game: Match) {
+  const positions = [[39, 13], [39, 15], [38, 13], [37, 13], [36, 13], [36, 15], [37, 15]] as const
+  let i = 0
+  for (const tower of game.towers.slice()) {
+    if (tower.kind === 'Catapult') continue
+    const [x, y] = positions[i++]!
+    expect(game.sell(tower)).toBe(true)
+    buy(game, [tower.kind, x, y, tower.level])
+  }
+}
+
+test('dry catapults or late preparation lose each wave after a clean start', () => {
+  for (let wave = 2; wave <= 10; wave++) {
+    const start = classic.slice(0, wave - 1)
+    const misplaced = wave === 10
+      ? play([...start, [['Brazier', 39, 13], ['Obelisk', 30, 15]]], 1)
+      : play([...start, wave === 2 ? [] : classic[wave - 1]!], 1, separate)
+    const direct = play([...start, []], 1, dry)
+    expect([direct.game.coins, misplaced.game.coins]).toEqual([
+      [63, 83], [58, 98], [38, 263], [71, 271], [17, 217], [25, 765], [65, 985], [47, 907], [27, 2172],
+    ][wave - 2])
+    for (const { game } of [direct, misplaced]) {
+      expect(game.gateHp).toBe(100)
+      frameUntil(game, () => game.phase !== 'wave')
+      expect(game).toMatchObject({ phase: 'defeat', wave, gateHp: 0 })
+    }
+    if (wave === 10) expect(misplaced.game.boss?.hp).toBe(9)
   }
 })
 
-test('shards, rider slowdown, third catapult and separated fire coverage', () => {
-  expect(measure(2, {})).toMatchObject({ direct: 10, shards: 10, shardDamage: 40, tick: 652 })
-  expect(measure(2, { 1: game => {
-    place(game, 'Geyser', 5, 6)
-    place(game, 'Catapult', 7, 6)
-  }, 2: () => {} })).toMatchObject({ coins: 188, direct: 10, shards: 0, gate: 100, tick: 652 })
-  expect(measure(2, { 2: game => {
-    game.sell(game.towers[0]!)
-    place(game, 'Geyser', 39, 13)
-  } })).toMatchObject({ gate: 10, tick: 1976 })
-  for (const variant of [{}, { 2: () => {} }, { 2: (game: Match) => place(game, 'Spring', 39, 13) }]) {
-    expect(measure(3, variant)).toMatchObject({ direct: 12, gate: 100, tick: 933 })
-  }
-  expect(measure(4, { 4: () => {} })).toMatchObject({ coins: 148, gate: 100, tick: 1408 })
-  expect(measure(4, { 4: game => game.upgrade(game.at({ x: 7, y: 6 })!, 2) }))
-    .toMatchObject({ coins: 48, direct: 18, gate: 100, tick: 1348 })
-  expect(measure(5, { 5: game => {
-    place(game, 'Obelisk', 30, 15)
-    place(game, 'Brazier', 39, 13)
-  } })).toMatchObject({ coins: 4, arrival: 9, gate: 0, tick: 4304 })
+test('one-cell shift keeps the route viable', () => {
+  const shifted = classic.map(orders => orders.map(([kind, x, y, level]): Order => {
+    if (kind === 'Geyser' && x === 5 && y === 6) return [kind, 4, 6, level]
+    if (kind === 'Brazier') return [kind, 29, 16]
+    return [kind, x, y, level]
+  }))
+  const { game } = play(shifted, 1)
+  frameUntil(game, () => game.finished)
+  expect(game).toMatchObject({ phase: 'victory', gateHp: 100, kills: 455 })
 })

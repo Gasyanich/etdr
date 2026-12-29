@@ -7,11 +7,14 @@ import { catalog, covers, kinds, type Kind, type Tower } from '../placement/rule
 
 const tower = (kind: Kind, x: number, y: number): Tower => ({ kind, cell: { x, y }, level: 1 })
 
-test('all tower prices and radii match the prototype', () => {
+test('the first five towers retain prototype prices and radii, all nine have three levels', () => {
   const config = readFileSync('src/shared/TowerConfig.luau', 'utf8')
   const reference = [...config.matchAll(/\blevel\((\d+), (\d+),/g)].map(([, price, radius]) => [Number(price), Number(radius)])
   expect(reference).toHaveLength(15)
-  expect(kinds.flatMap(kind => catalog[kind].levels.map(step => [step.price, step.radius]))).toEqual(reference)
+  const original = ['Spring', 'Geyser', 'Catapult', 'Obelisk', 'Brazier'] as const
+  expect(original.flatMap(kind => catalog[kind].levels.map(step => [step.price, step.radius]))).toEqual(reference)
+  expect(kinds).toHaveLength(9)
+  for (const kind of kinds) expect(catalog[kind].levels).toHaveLength(3)
 })
 
 test('placement, exact balance and stale commands', () => {

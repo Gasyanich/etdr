@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { catalog, kinds } from '../placement/rules'
 
 test('load, switch and rotate towers', async ({ page }, testInfo) => {
   const errors: string[] = []
@@ -14,17 +15,19 @@ test('load, switch and rotate towers', async ({ page }, testInfo) => {
   await expect(canvas).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: testInfo.outputPath('water.png') })
 
-  for (const [element, name, file] of [
-    ['Лёд', 'Ледяная катапульта', 'ice'],
-    ['Огонь', 'Жаровня', 'fire'],
-  ] as const) {
-    const button = page.getByRole('button', { name: element })
+  await expect(page.locator('nav button')).toHaveCount(9)
+  for (const kind of kinds) {
+    const { name, element, levels } = catalog[kind]
+    const button = page.getByRole('button', { name: name + ' · ' + element })
     await expect(button).toBeInViewport({ ratio: 1 })
     if (testInfo.project.use.hasTouch) await button.tap()
     else await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(title).toHaveText(name)
-    await page.screenshot({ path: testInfo.outputPath(`${file}.png`) })
+    await expect(page.locator('#element')).toContainText(element)
+    await expect(page.locator('li small')).toHaveText(levels.map(level => String(level.price)))
+    await expect(page.locator('#reaction')).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: testInfo.outputPath(`${kind}.png`) })
   }
 
   const before = await canvas.screenshot()

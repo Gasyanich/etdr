@@ -1,0 +1,7 @@
+#steam i.storm {
+  background: radial-gradient(closest-side at 36% 45%, #e4ceffd9, #9940ef99 60%, transparent),
+              radial-gradient(closest-side at 65% 60%, #a67af9e6, #5226aab0 57%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  #steam i { animation: none; opacity: .7 }
+}

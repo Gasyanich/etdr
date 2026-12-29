@@ -15,7 +15,7 @@ export default defineConfig({
     { name: 'desktop', use: { viewport: { width: 1280, height: 720 } } },
     {
       name: 'phone',
-      testIgnore: ['**/geometry.spec.ts', '**/rules.spec.ts', '**/battle.spec.ts', '**/balance.spec.ts'],
+      testIgnore: ['**/geometry.spec.ts', '**/rules.spec.ts', '**/reactions.spec.ts', '**/battle.spec.ts', '**/balance.spec.ts'],
       use: { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true },
     },
   ],

@@ -1,3 +1,4 @@
+import { discharge, weather } from './weather'
 import type { MapCamera } from '../map/camera'
 import { atDistance, toWorld } from '../map/crystalDepths'
 import type { Enemy, Flight, Impact } from './combat'
@@ -5,8 +6,10 @@ import { catalog } from '../placement/rules'
 import type { Match } from './match'
 import { ticksPerSecond as hz } from './waves'
 
-const headHeight = { Goblin: 6.7, Rider: 7.3, Ogre: 8.5, Troll: 11 }
-const colors = { GateHit: '#ff6274', Shard: '#c4f9ff', Geyser: '#51afff', Catapult: '#9cfaff', Obelisk: '#ff8238', Burn: '#ffc050', Breach: '#ff6274' }
+const headHeight = { Goblin: 6.7, Rider: 7.3, Ogre: 8.5, Troll: 11, Wraith: 11.6 }
+const colors = {
+  Thorn: '#c4f36b', Oil: '#ff9b35', Tornado: '#82efc3', Storm: '#d8a1ff', Cloud: '#e8bfff',
+  GateHit: '#ff6274', Shard: '#c4f9ff', Geyser: '#51afff', Catapult: '#9cfaff', Obelisk: '#ff8238', Burn: '#ffc050', Breach: '#ff6274' }
 const symbols = {
   Wet: { path: new Path2D('M0 -8 Q11 5 0 7 Q-11 5 0 -8'), color: '#4cc5ff' },
   Warm: { path: new Path2D('M0 -8 2 -4 6 -6 4 -2 8 0 4 2 6 6 2 4 0 8 -2 4 -6 6 -4 2 -8 0 -4 -2 -6 -6 -2 -4 Z'), color: '#ffce51' },
@@ -35,6 +38,33 @@ export function createEffects(canvas: HTMLCanvasElement) {
     ctx.fillRect(-width / 2 - 1, -3, width + 2, 6)
     ctx.fillStyle = enemy.hp <= enemy.stats.hp * 0.3 ? '#ff6251' : enemy.kind === 'Troll' ? '#da86ff' : '#85f36d'
     ctx.fillRect(-width / 2, -2, width * enemy.hp / enemy.stats.hp, 4)
+    if (enemy.stunned) {
+      ctx.fillStyle = '#fbe5ff'
+      ctx.strokeStyle = '#6517ad'
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.moveTo(width / 2 + 5, -12)
+      ctx.lineTo(width / 2 - 2, -2)
+      ctx.lineTo(width / 2 + 3, -2)
+      ctx.lineTo(width / 2, 6)
+      ctx.lineTo(width / 2 + 10, -5)
+      ctx.lineTo(width / 2 + 5, -5)
+      ctx.closePath()
+      ctx.stroke()
+      ctx.fill()
+    }
+    if (enemy.rooted) {
+      const base = view.project(position, 0.7)
+      ctx.strokeStyle = colors.Thorn
+      ctx.lineWidth = Math.max(1.5, scale * 0.5)
+      ctx.beginPath()
+      for (const side of [-1, 1]) {
+        ctx.moveTo(0, base.y - y + 4)
+        ctx.lineTo(side * scale * 3, base.y - y + 2 - scale)
+        ctx.lineTo(side * scale * 2, base.y - y + 2 - 4 * scale)
+      }
+      ctx.stroke()
+    }
     if (enemy.status) {
       const symbol = symbols[enemy.status]
       ctx.translate(0, -12)
@@ -59,7 +89,7 @@ export function createEffects(canvas: HTMLCanvasElement) {
     for (let i = 9; i >= 0; i--) {
       const t = progress - i * 0.035
       if (t < 0) continue
-      const altitude = 9.5 + (headHeight[shot.target.kind] * 0.45 - 9.5) * t + (ice ? 25 : 11) * t * (1 - t)
+      const altitude = 9.5 + (headHeight[shot.target.kind] * (shot.target.stats.flying ? 0.65 : 0.45) - 9.5) * t + (ice ? 25 : 11) * t * (1 - t)
       const point = view.project({ x: start.x + (end.x - start.x) * t, z: start.z + (end.z - start.z) * t }, altitude)
       if (point.scale <= 0) continue
       const radius = limit(point.scale * 1.25, 4, 19)
@@ -91,12 +121,15 @@ export function createEffects(canvas: HTMLCanvasElement) {
 
   function impact(view: MapCamera, hit: Impact, age: number) {
     const position = toWorld(atDistance(hit.distance))
-    const { x, y, scale } = view.project(position, 3)
+    const { x, y, scale } = view.project(position, hit.victim === 'Wraith' ? 7 : 3)
     if (scale <= 0) return
     const color = colors[hit.attack]
     const t = Math.min(1, age * 2)
     ctx.save()
     ctx.globalAlpha = 1 - t
+    if (hit.attack === 'Storm' && hit.tower && age < 0.28) {
+      discharge(ctx, view.project(toWorld(hit.tower.cell), 9), { x, y }, hit.tick + age * hz, limit(scale * 0.49, 1.4, 5))
+    }
     if (hit.attack === 'Geyser' && hit.tower) {
       const source = view.project(toWorld(hit.tower.cell), 7)
       ctx.strokeStyle = '#62d8ff'
@@ -107,6 +140,13 @@ export function createEffects(canvas: HTMLCanvasElement) {
       ctx.stroke()
     }
     const size = limit(scale, 2, 12)
+    if (hit.reward || hit.attack === 'GateHit' || hit.attack === 'Breach') {
+      ctx.strokeStyle = hit.reward ? '#ffe4a0' : '#ff5337'
+      ctx.lineWidth = size * (1.2 - t)
+      ctx.beginPath()
+      ctx.ellipse(x, y, size * (1 + 6 * t), size * (1 + 4 * t), 0, 0, 2 * Math.PI)
+      ctx.stroke()
+    }
     if (t < 1) {
       for (let i = 0; i < 10; i++) {
         const a = i * 2.4
@@ -115,16 +155,23 @@ export function createEffects(canvas: HTMLCanvasElement) {
           size * (i % 2 ? 0.34 : 0.51), i % 3 ? color : '#fff')
       }
     }
+    ctx.restore()
+  }
+
+  function label(view: MapCamera, hit: Impact, age: number, damage: number) {
+    const head = view.project(toWorld(atDistance(hit.distance)), headHeight[hit.victim])
+    if (head.scale <= 0) return
+    const size = limit(head.scale, 2, 12)
+    ctx.save()
     ctx.globalAlpha = Math.min(1, (1 - age) * 3)
     ctx.font = '900 ' + limit(size * 2.4, 13, 23) + 'px system-ui'
     ctx.textAlign = 'center'
     ctx.strokeStyle = '#070926'
     ctx.lineJoin = 'round'
     ctx.lineWidth = 3.5
-    ctx.fillStyle = hit.reward ? '#ffdf66' : color
-    const text = hit.reward ? '+' + hit.reward : '−' + hit.damage
+    ctx.fillStyle = hit.reward ? '#ffdf66' : colors[hit.attack]
+    const text = hit.reward ? '+' + hit.reward : '−' + damage
     // Урон поднимается выше значка статуса даже при отдалённой камере.
-    const head = view.project(position, headHeight[hit.victim])
     const top = head.y - 28 * age - (hit.reward ? 2 : 30)
     ctx.strokeText(text, head.x, top)
     ctx.fillText(text, head.x, top)
@@ -139,6 +186,7 @@ export function createEffects(canvas: HTMLCanvasElement) {
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, view.width, view.height)
+    weather(ctx, view, game)
     // Двойной и тройной шевроны читаются и на общем плане.
     for (const tower of game.towers) {
       if (tower.level === 1) continue
@@ -166,6 +214,14 @@ export function createEffects(canvas: HTMLCanvasElement) {
     if (game.phase !== 'wave') return
     for (const enemy of game.enemies) marker(view, enemy, game.fraction)
     for (const shot of game.flights) projectile(view, shot, game)
-    for (const hit of game.impacts) impact(view, hit, (game.visualTick - hit.tick) / hz)
+    // Вспышки рисуем для каждого удара, а число одно на цель за последнюю секунду.
+    const labels = new Map<number, { hit: Impact; damage: number }>()
+    for (const hit of game.impacts) {
+      impact(view, hit, (game.visualTick - hit.tick) / hz)
+      const previous = labels.get(hit.targetId)
+      const gate = hit.attack === 'GateHit' || hit.attack === 'Breach'
+      labels.set(hit.targetId, { hit, damage: hit.damage + (gate ? 0 : previous?.damage ?? 0) })
+    }
+    for (const { hit, damage } of labels.values()) label(view, hit, (game.visualTick - hit.tick) / hz, damage)
   }
 }

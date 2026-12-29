@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#070c35" />
+    <meta name="theme-color" content="#11151a" />
     <link rel="icon" href="./crystal.svg" />
     <title>ETDR · Кристальные глубины</title>
   </head>
@@ -14,6 +14,8 @@
     <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden>
       <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
       <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 3v6q0 7-9 11Q3 18 3 11V5Z"/><path d="M8 11h8m-4-4v8"/></symbol>
+      <symbol id="wing" viewBox="0 0 24 24"><path d="M2 5h20l-4 5H8m9 0-3 5H5m7 0-3 4H2"/></symbol>
+      <symbol id="turn" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     </svg>
     <div class="hud">
     <header>
@@ -25,10 +27,10 @@
       <div class="health" aria-label="Здоровье ворот" title="Здоровье ворот">
         <svg aria-hidden="true"><use href="#shield"/></svg><b id="hp">100</b>
       </div>
-      <div class="wave">
-        <b id="wave">Волна 1/5</b>
-        <div id="progress"></div>
-      </div>
+      <button class="wave" id="forecast" aria-haspopup="dialog" title="Состав волн и сопротивления">
+        <span><b id="wave"></b><svg aria-hidden="true"><use href="#turn"/></svg></span>
+        <span id="progress"></span>
+      </button>
       <button id="speed" aria-label="Скорость боя" title="Скорость боя">×1</button>
       <button id="start" class="play">В бой!</button>
       <button id="pause" hidden>Пауза</button>
@@ -85,7 +87,7 @@
       <section id="panel" aria-label="Выбор башни" hidden>
         <img alt="" />
         <div class="details" aria-live="polite">
-          <div><b id="name"></b> <b id="level"></b> <span id="cell"></span> <span id="radius"></span></div>
+          <div><span id="school"></span> <b id="name"></b> <b id="level"></b> <span id="cell"></span> <span id="radius"></span></div>
           <div id="hint"></div>
         </div>
         <button id="upgrade" hidden><span>Улучшить</span><i class="coin"></i><b></b></button>
@@ -95,6 +97,19 @@
       </section>
     </footer>
     <dialog id="viewer" aria-label="Просмотр башен"></dialog>
+    <dialog id="scout" aria-labelledby="scout-title">
+      <div class="scout-controls">
+        <button id="earlier" aria-label="Предыдущая волна"><svg aria-hidden="true"><use href="#turn"/></svg></button>
+        <h2 id="scout-title" aria-live="polite"></h2>
+        <button id="later" aria-label="Следующая волна"><svg aria-hidden="true"><use href="#turn"/></svg></button>
+        <button id="dismiss" aria-label="Вернуться к карте" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button>
+      </div>
+      <table>
+        <thead><tr><th>Отряд</th><th>Число</th><th>Здоровье</th><th>Сопротивление</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="flight"><svg aria-hidden="true"><use href="#wing"/></svg>Летунов не задевают поверхности. Используйте прямые атаки и заряженный пар.</div>
+    </dialog>
     <dialog id="summary" aria-labelledby="outcome">
       <img src="./crystal.svg" alt="" width="42" />
       <h2 id="outcome"></h2>

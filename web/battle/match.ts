@@ -32,6 +32,7 @@ export class Match {
   get roadVersion() { return this.combat.road.version }
   get flights() { return [...this.combat.flights.values()].flat() }
   get impacts() { return this.combat.impacts }
+  get vortices() { return this.combat.vortices }
   get visualTick() { return this.tick + this.remainder }
   get fraction() { return this.remainder }
   get running() { return (this.phase === 'wave' || this.phase === 'break') && !this.paused }
@@ -123,7 +124,7 @@ export class Match {
   private spawnDue() {
     const elapsed = this.tick - this.waveStart
     while (this.spawned < this.schedule.length && this.schedule[this.spawned]!.tick <= elapsed) {
-      this.enemies.push(new Enemy(++this.lastId, this.schedule[this.spawned++]!.kind))
+      this.enemies.push(new Enemy(++this.lastId, this.schedule[this.spawned++]!.kind, this.wave))
     }
   }
 
@@ -135,7 +136,7 @@ export class Match {
   private move() {
     const finish = path.length - 1
     for (const enemy of this.enemies) {
-      enemy.move(this.combat.road.at(enemy.distance).ice)
+      enemy.move(this.combat.road.at(enemy.distance))
       if (enemy.distance < finish) continue
       const boss = enemy.kind === 'Troll'
       if (boss) {
@@ -151,7 +152,7 @@ export class Match {
       const damage = enemy.stats.gateDamage
       this.gateHp = Math.max(0, this.gateHp - damage)
       this.impacts.push({ tick: this.tick, distance: finish, attack: boss ? 'GateHit' : 'Breach',
-        damage, victim: enemy.kind, reward: 0 })
+        damage, victim: enemy.kind, targetId: enemy.id, reward: 0 })
       if (!this.gateHp) {
         this.phase = 'defeat'
         break

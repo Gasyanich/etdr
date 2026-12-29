@@ -43,6 +43,26 @@ export const catalog = {
     level(40, 3, 'Радиус нагрева до 3 клеток'),
     level(60, 4, 'Радиус 4, тепло дольше на 1 с', { bonus: 1 }),
   ] },
+  Storm: { name: 'Громовик', element: 'Молния', field: false, levels: [
+    level(120, 4, 'Заряжает воду и пар, ×2 по мокрым', { damage: 10, interval: 1.2, wet: 2 }),
+    level(80, 4, 'Разряд по двум целям', { damage: 10, interval: 1.2, wet: 2, targets: 2 }),
+    level(100, 4, 'Урон 14 каждую секунду', { damage: 14, interval: 1, wet: 2, targets: 2 }),
+  ] },
+  Tornado: { name: 'Вихрь', element: 'Ветер', field: false, levels: [
+    level(120, 4, 'Замедляет и поглощает стихию', { damage: 6, interval: 6, splashRadius: 2 }),
+    level(80, 4, 'Радиус вихря 2,5 и урон 8', { damage: 8, interval: 6, splashRadius: 2.5 }),
+    level(100, 4, 'Урон 10, новый вихрь раз в 5 с', { damage: 10, interval: 5, splashRadius: 2.5 }),
+  ] },
+  Oil: { name: 'Смоляная яма', element: 'Земля', field: true, levels: [
+    level(80, 2, 'Нефть замедляет и горит от огня', { damage: 8 }),
+    level(40, 3, 'Радиус разлива до 3 клеток', { damage: 8 }),
+    level(60, 4, 'Радиус 4, горящая нефть бьёт на 12', { damage: 12 }),
+  ] },
+  Thorn: { name: 'Терновник', element: 'Земля', field: false, levels: [
+    level(100, 3, 'Корни бьют и держат всех на земле', { damage: 10, interval: 2, bonus: 0.35 }),
+    level(60, 3, 'Урон 14, захват на 0,5 с', { damage: 14, interval: 2, bonus: 0.5 }),
+    level(100, 4, 'Радиус 4, урон 18 раз в 1,5 с', { damage: 18, interval: 1.5, bonus: 0.5 }),
+  ] },
 } as const
 
 export type Kind = keyof typeof catalog

@@ -25,6 +25,22 @@ type Part = {
 }
 type Model = { Children: { Name: string; Children: Part[] }[] }
 
+// Камень, металл и источники света подземного святилища.
+const palette: Record<string, number> = {
+  Shelf: 0x384843, Flagstone: 0x39464a, Lip: 0x535960, Basalt: 0x222632,
+  Block: 0x383841, Facet: 0x54505a, Vault: 0x171922, Buttress: 0x242931, Step: 0x393e42,
+  Backdrop: 0x10131c, Tooth: 0x141823, Wall: 0x292c36, Rim: 0x393a42, Cornice: 0x42404b, Seam: 0x766050,
+  Dark: 0x090d14, Haze: 0x0d292f, Veil: 0x11383d, Shard: 0x335158, Stratum: 0x1d3039,
+  Glow: 0x269077, Edge: 0x303339, Column: 0x304445, Light: 0x39c59d, Spire: 0x276458, Flare: 0x68ffbb,
+  Stalk: 0x998874, Gills: 0xff9348, Cap: 0x853929, Crown: 0xab4732, Spot: 0xf7ba77, Ledge: 0x3c393b,
+  Bed: 0x33343b, Matrix: 0x4c4946, Crystal: 0x358e82, Point: 0x79dabe, Glint: 0xcaf2cc,
+  Lantern: 0xffb44e, Walk: 0x60423b, Pillar: 0x443335, Railing: 0x87523b, Chain: 0x211c22,
+  Grout: 0x564738, Paver: 0xb5a185, Rope: 0xaf895b, Board: 0x996543, Iron: 0x393037,
+  Rune: 0xff8238, Shadow: 0x441d16, Tunnel: 0x0b090f, Threshold: 0xb55027, Ramp: 0x946035,
+  Trim: 0x766950, Tower: 0x423e42, Arch: 0x38353b, Gable: 0x60585a, Door: 0x19312e,
+  Inlay: 0x37ad8c, Portal: 0x288373, Seal: 0xafffcc, Keystone: 0x7affbb,
+}
+
 // В исходной сцене CFrame хранит строки матрицы вращения. Babylon принимает
 // столбцы, каждый умножаем на размер соответствующей стороны единичного куба.
 export async function createTerrain(scene: Scene, signal: AbortSignal) {
@@ -47,13 +63,16 @@ export async function createTerrain(scene: Scene, signal: AbortSignal) {
       )
       const neon = Properties.Material === 'Neon'
       const floor = Name === 'Shelf' || Name === 'Flagstone'
-      colors.push(...Properties.Color, neon ? 1 : floor ? 2 : Name === 'Paver' ? 3 : 0)
+      const hex = group.Name === 'Road' && Name === 'Lip' ? 0xbda989 :
+        group.Name === 'Gate' && Name === 'Ramp' ? 0x46aa7e : palette[Name]
+      const tint = hex === undefined ? Properties.Color : [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
+      colors.push(...tint, neon ? 1 : floor ? 2 : Name === 'Paver' ? 3 : 0)
 
       // Локальные ореолы у источников света вместо размытия всего кадра.
       if (['Crystal', 'Gills', 'Lantern', 'Flare', 'Seal', 'Rune'].includes(Name)) {
         const size = Math.max(12, 3.6 * Math.max(w, height))
         lights.push(size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0, x, y, z, 1)
-        halos.push(...Properties.Color, 0.48)
+        halos.push(...tint, Name === 'Crystal' ? 0.29 : 0.58)
       }
     }
   }
@@ -93,7 +112,12 @@ export async function createTerrain(scene: Scene, signal: AbortSignal) {
         offset = position.xy * 2.0;
         vec4 pos = world3;
         float phase = pos.x * 0.6 + pos.z * 0.34;
-        if (tint.a > 1.0) {
+        if (tint.a == 3.0) {
+          pos.x += 8.0 * sin(time * 0.16 + phase);
+          pos.z += 3.2 * cos(time * 0.29 + phase);
+          offset.y *= 2.8;
+          color.a = 0.20 + 0.085 * sin(time * 0.45 + phase);
+        } else if (tint.a > 1.0) {
           float rise = fract(time * 0.13 + phase);
           pos.y += rise * 30.0;
           pos.x += 1.88 * sin(phase + rise * 5.0);
@@ -109,7 +133,7 @@ export async function createTerrain(scene: Scene, signal: AbortSignal) {
           }
         }
         vec4 center = view * pos;
-        center.xyz += vec3(position.xy, 0.18) * world0.x;
+        center.xyz += vec3(position.xy, tint.a == 3.0 ? 0.0 : 0.18) * world0.x;
         gl_Position = projection * center;
       }`,
     fragmentSource: `
@@ -148,8 +172,8 @@ export async function createTerrain(scene: Scene, signal: AbortSignal) {
       for (const built of placed) pixels[offset(built.cell) + 3] = built.level * 85
       for (const field of fields) {
         const index = offset(field.cell)
-        pixels[index] = field.water ? 255 : field.ice ? 128 : 0
-        pixels[index + 1] = field.heated && !field.water ? 255 : 0
+        pixels[index] = field.charged ? 255 : field.water ? 208 : field.ice ? 128 : field.oil ? 48 : 0
+        pixels[index + 1] = field.fire ? 255 : field.heated && !field.water ? 144 : 0
         pixels[index + 2] = tower && covers(tower, field.cell) ? 255 : 0
       }
       road.update(pixels)

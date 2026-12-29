@@ -1,15 +1,13 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader'
+import { createTowerModels } from './placement/models'
+import type { Kind } from './placement/rules'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 
 // Смотровая площадка для проверки GLB до переноса карты.
 function createStand(scene: Scene) {
@@ -24,38 +22,34 @@ function createStand(scene: Scene) {
     return material
   }
 
-  layer(-0.43, 0.18, 3.15, '#292e58')
-  layer(-0.26, 0.16, 3.55, '#373f75')
+  layer(-0.43, 0.18, 3.15, '#272429')
+  layer(-0.26, 0.16, 3.55, '#64584e')
   const band = layer(-0.15, 0.06, 3.48, '#000000')
-  layer(-0.06, 0.12, 3.6, '#526399')
-  layer(0.01, 0.02, 3.33, '#252d5a')
+  layer(-0.06, 0.12, 3.6, '#96806a')
+  layer(0.01, 0.02, 3.33, '#343239')
   return band
 }
 
-export async function createPreview(canvas: HTMLCanvasElement, urls: string[]) {
+export async function createPreview(canvas: HTMLCanvasElement, kinds: readonly Kind[]) {
   const engine = new Engine(canvas, true)
   try {
     const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
     scene.clearColor = new Color4(0, 0, 0, 0)
     const camera = new FreeCamera('camera', new Vector3(0, 5, 11), scene)
     camera.setTarget(new Vector3(0, 1.05, 0))
     camera.mode = FreeCamera.ORTHOGRAPHIC_CAMERA
-    const sky = new HemisphericLight('sky', Vector3.Up(), scene)
-    sky.groundColor = new Color3(0.55, 0.55, 0.85)
-    sky.intensity = 1.4
-    const sun = new DirectionalLight('sun', new Vector3(-1, -2, -2), scene)
-    sun.intensity = 1.7
     const band = createStand(scene)
     const turntable = new TransformNode('turntable', scene)
     turntable.position.y = 0.02
-
-    const models = await Promise.all(urls.map(async url => {
-      const { meshes } = await ImportMeshAsync(url, scene)
-      const root = meshes[0]
-      if (!root) throw new Error(`Пустая модель ${url}`)
+    turntable.scaling.setAll(1 / 3.2)
+    const templates = await createTowerModels(scene)
+    const models = kinds.map(kind => {
+      const root = templates.get(kind)!
       root.parent = turntable
+      root.setEnabled(false)
       return root
-    }))
+    })
     await scene.whenReadyAsync()
 
     function resize() {

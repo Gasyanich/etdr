@@ -1,4 +1,5 @@
 import './style.css'
+import './battle/clouds.css'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -41,7 +42,7 @@ async function start() {
   scene.useRightHandedSystem = true
   const models = await loadTowers(scene, canvas)
   if (signal.aborted) return
-  scene.clearColor = new Color4(0.025, 0.035, 0.14, 1)
+  scene.clearColor = new Color4(0.025, 0.032, 0.044, 1)
   const camera = new FreeCamera('map', Vector3.Zero(), scene)
   scene.activeCamera = camera
   const terrain = await createTerrain(scene, signal)
@@ -121,12 +122,16 @@ async function start() {
         clouds.delete(cell)
       }
     }
-    for (const { cell, steam: active } of game.road) {
-      if (!active || clouds.has(cell)) continue
-      const cloud = document.createElement('i')
-      cloud.style.animationDelay = -clouds.size * 0.47 + 's'
-      clouds.set(cell, cloud)
-      steam.append(cloud)
+    for (const { cell, steam: active, storm } of game.road) {
+      if (!active) continue
+      let cloud = clouds.get(cell)
+      if (!cloud) {
+        cloud = document.createElement('i')
+        cloud.style.animationDelay = -clouds.size * 0.47 + 's'
+        clouds.set(cell, cloud)
+        steam.append(cloud)
+      }
+      cloud.classList.toggle('storm', storm)
     }
   }
   const panel = mountPanel(game, models.icons, state => {

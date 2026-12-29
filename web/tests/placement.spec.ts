@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { gesture } from './gesture'
 import { openMap } from './board'
+import { catalog, kinds } from '../placement/rules'
 
 test('build and sell', async ({ page }, testInfo) => {
   const touch = !!testInfo.project.use.hasTouch
@@ -9,7 +10,7 @@ test('build and sell', async ({ page }, testInfo) => {
   const action = page.locator('#action')
   const hint = page.locator('#hint')
   const cards = page.locator('.card:visible')
-  await expect(cards).toHaveCount(5)
+  await expect(cards).toHaveCount(9)
   await choose('#filter')
   await choose('[data-filter=Вода]')
   await expect(cards).toHaveCount(2)
@@ -61,7 +62,7 @@ test('build and sell', async ({ page }, testInfo) => {
   await expect(page.locator('#cell')).toHaveText('(9, 6)')
   await choose('#action')
   await expect(balance).toHaveText('0')
-  await expect(page.locator('.poor')).toHaveCount(5)
+  await expect(page.locator('.poor')).toHaveCount(9)
   await choose('[data-kind=Obelisk]')
   await tap(12, 7)
   await expect(hint).toContainText('Не хватает монет')
@@ -81,7 +82,7 @@ test('build and sell', async ({ page }, testInfo) => {
   await choose('#action')
   await choose('#action')
   await expect(balance).toHaveText('80')
-  await expect(page.locator('.poor')).toHaveCount(4)
+  await expect(page.locator('.poor')).toHaveCount(kinds.filter(kind => catalog[kind].levels[0].price > 80).length)
   await choose('[data-kind=Brazier]')
   await preview(14, 5)
   if (touch) await expect(action).toBeEnabled()
@@ -201,5 +202,84 @@ test('mouse previews, cancels and builds only on the same cell', async ({ page }
   await expect(page.locator('#catalog')).toBeVisible()
   await tap(7, 6)
   await expect(page.locator('#action')).toContainText('Продать')
+  expect(errors).toEqual([])
+})
+
+test('all schools fit and preserve their filter', async ({ page }, testInfo) => {
+  const touch = !!testInfo.project.use.hasTouch
+  if (touch) await page.setViewportSize({ width: 568, height: 320 })
+  const { choose, errors } = await openMap(page, touch)
+  const buttons = page.locator('#catalog button:visible')
+  async function checkLayout(count: number) {
+    await expect(buttons).toHaveCount(count)
+    const boxes = await buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
+    const { width, height } = page.viewportSize()!
+    for (const [i, box] of boxes.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.top).toBe(boxes[0].top)
+      expect(box.left).toBeGreaterThanOrEqual(i ? boxes[i - 1].right : 0)
+      expect(box.right).toBeLessThanOrEqual(width)
+      expect(box.bottom).toBeLessThanOrEqual(height)
+    }
+  }
+  await checkLayout(10)
+  await page.screenshot({ path: testInfo.outputPath('full.png') })
+  const gap = await page.evaluate(() => {
+    const balance = document.querySelector('#coins')!
+    const original = balance.textContent
+    balance.textContent = '9999'
+    const room = document.querySelector('.tools')!.getBoundingClientRect().left -
+      document.querySelector('#battle')!.getBoundingClientRect().right
+    balance.textContent = original
+    return room
+  })
+  expect(gap).toBeGreaterThan(0)
+  for (const school of new Set(kinds.map(kind => catalog[kind].element))) {
+    await choose('#filter')
+    await checkLayout(8)
+    if (school === 'Ветер') await page.screenshot({ path: testInfo.outputPath('schools.png') })
+    await choose('[data-filter=' + school + ']')
+    const group = kinds.filter(kind => catalog[kind].element === school)
+    await checkLayout(group.length + 1)
+    await expect(page.locator('#tip')).toHaveAttribute('data-element', school)
+    if (school === 'Ветер') await page.screenshot({ path: testInfo.outputPath('combination.png') })
+    for (const kind of group) {
+      await choose('[data-kind=' + kind + ']')
+      await expect(page.locator('#school')).toContainText(school)
+      await expect(page.locator('#hint')).toContainText(catalog[kind].levels[0].hint)
+      await expect(page.locator('#cancel')).toBeInViewport({ ratio: 1 })
+      await choose('#cancel')
+      await expect(page.locator('.card:visible')).toHaveCount(group.length)
+    }
+  }
+  await expect(page.locator('#coins')).toHaveText('300')
+  expect(errors).toEqual([])
+})
+
+test('forecast shows flight, resistance and boss and preserves pause', async ({ page }, testInfo) => {
+  const touch = !!testInfo.project.use.hasTouch
+  if (touch) await page.setViewportSize({ width: 568, height: 320 })
+  const { choose, errors } = await openMap(page, touch)
+  await choose('#start')
+  await choose('#forecast')
+  await expect(page.locator('#earlier')).toBeDisabled()
+  await expect(page.locator('#scout')).toContainText('Гоблин')
+  await expect(page.locator('#flight')).toBeHidden()
+  for (let wave = 2; wave <= 10; wave++) await choose('#later')
+  await expect(page.locator('#later')).toBeDisabled()
+  await expect(page.locator('#scout')).toContainText('Тролль')
+  await expect(page.locator('#flight')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#scout')).toContainText('Молния 25%')
+  await page.screenshot({ path: testInfo.outputPath('forecast.png') })
+  await choose('#earlier')
+  await expect(page.locator('#scout')).not.toContainText('Тролль')
+  await choose('#dismiss')
+  await expect(page.locator('#pause')).toHaveText('Пауза')
+  await choose('#pause')
+  await choose('#forecast')
+  await expect(page.locator('#earlier')).toBeDisabled()
+  await choose('#dismiss')
+  await expect(page.locator('#pause')).toHaveText('Дальше')
   expect(errors).toEqual([])
 })

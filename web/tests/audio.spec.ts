@@ -23,7 +23,7 @@ test('original music and hits, gallery, mute and reload', async ({ page }, testI
   const sound = page.locator('#audio')
   const playing = () => page.evaluate(() => {
     const { tracks } = window as Window & { tracks?: HTMLMediaElement[] }
-    return tracks?.filter(t => t.loop && !t.paused && t.currentTime > 0 && t.src.includes('Valley')).length
+    return tracks?.filter(t => t.loop && !t.paused && t.currentTime > 0 && t.src.includes('Sanctum')).length
   })
   expect(await playing()).toBe(0)
   await build('Geyser', 5, 6)

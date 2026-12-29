@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#090e29" />
+    <meta name="theme-color" content="#11151a" />
     <link rel="icon" href="./crystal.svg" />
     <title>ETDR · Башни</title>
   </head>
@@ -15,25 +15,15 @@
     </header>
     <main>
       <canvas aria-label="Модель башни. Проведите по горизонтали, чтобы повернуть её."></canvas>
-      <h1 aria-live="polite">Загрузка…</h1>
+      <section aria-live="polite">
+        <div id="element"></div>
+        <h1>Загрузка…</h1>
+        <ol aria-label="Уровни и цены в монетах"></ol>
+        <b id="pair"></b>
+        <div id="reaction"></div>
+      </section>
     </main>
-    <nav aria-label="Стихия">
-      <button data-element="water" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path fill-rule="evenodd" d="M12 1C10 5 4 9 4 15a8 8 0 0 0 16 0c0-6-6-10-8-14zm-5 13c1 3 2 4 5 5-4 1-6-2-5-5Z"/>
-        </svg>Вода
-      </button>
-      <button data-element="ice" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/>
-        </svg>Лёд
-      </button>
-      <button data-element="fire" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M13 1c1 5-1 7-3 9 0-2-1-3-3-4 1 4-3 5-3 10a8 8 0 0 0 6 7c-3-4 2-6 2-10 4 3 5 7 2 10 5-1 7-5 6-10-1-5-4-10-7-12Z"/>
-        </svg>Огонь
-      </button>
-    </nav>
+    <nav aria-label="Башни"></nav>
     <script type="module" src="./towers.ts"></script>
   </body>
 </html>
